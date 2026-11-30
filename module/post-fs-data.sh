@@ -347,57 +347,6 @@ elif [[ "${config_enable_log}" == "0" ]]; then
 	${SUSFS_BIN} enable_log 0 2>/dev/null || true
 fi
 
-# Hide /system/addon.d Path
-if [[ "${config_hide_addon_d}" == "1" ]]; then
-	brene_sus_map "/system/addon.d" || true
-    brene_sus_path_loop "/system/addon.d" || true
-fi
-
-# Hide Gapps
-if [[ "${config_hide_gapps}" == "1" ]]; then
-	keyword="gapps"
-
-	brene_find /system /system_ext /vendor /product -iname "*${keyword}*" -print0 | while IFS= read -r -d '' path; do
-		brene_sus_map "${path}" || true
-		brene_sus_path_loop "${path}" || true
-	done
-
-	brene_find /data -maxdepth 1 -iname "*${keyword}*" -print0 | while IFS= read -r -d '' path; do
-		brene_sus_map "${path}" || true
-		brene_sus_path_loop "${path}" || true
-	done
-
-	brene_find /data/misc /data/dalvik-cache /data/resource-cache -iname "*${keyword}*" -print0 | while IFS= read -r -d '' path; do
-		brene_sus_map "${path}" || true
-		brene_sus_path_loop "${path}" || true
-	done
-fi
-
-# Hide Custom ROM Paths
-if [[ "${config_hide_custom_rom_paths}" == "1" ]]; then
-	for i in ${CUSTOM_ROM_NAMES//|/ }; do
-		brene_find /system /system_ext /vendor /product -iname "*${i}*" -print0 | while IFS= read -r -d '' path; do
-			brene_sus_map "${path}" || true
-			brene_sus_path_loop "${path}" || true
-		done
-
-
-		brene_find /data -maxdepth 1 -iname "*${i}*" -print0 | while IFS= read -r -d '' path; do
-			brene_sus_path_loop "${path}" || true
-		done
-	done
-fi
-
-# Hide Custom ROM Paths (Extended)
-if [[ "${config_hide_custom_rom_paths_2}" == "1" ]]; then
-        for i in ${CUSTOM_ROM_NAMES//|/ }; do
-                brene_find /data/misc /data/dalvik-cache /data/resource-cache -iname "*${i}*" -print0 | while IFS= read -r -d '' path; do
-                        brene_sus_map "${path}" || true
-                        brene_sus_path_loop "${path}" || true
-                done
-        done
-fi
-
 #### Fully sync all build-related props (fingerprint + sub-fields) across all partitions ####
 ## Fully device-agnostic + fail-safe: never blocks boot even if resetprop errors ##
 ## Skipped during hot install (live session) — live resetprop of build fingerprint fields
@@ -622,26 +571,6 @@ if [[ -e "${PERSISTENT_DIR}/custom_open_redirect.txt" ]]; then
 
 fi
 
-# Spoof /system/etc/hosts
-# Serve a stock-looking hosts file through open_redirect (instead of only
-# faking its stat), then report the faked stat with size 56 like upstream.
-if [[ "${config_spoof_hosts}" == "1" ]]; then
-    path=/system/etc/hosts
-    safe="$(printf '%s' "${path}" | tr '/' '_')"
-    fake_file_path="${PERSISTENT_DIR}/fake_files/${safe}"
-
-    busybox chcon --reference="${path}" "${PERSISTENT_DIR}/fake_files" 2>/dev/null || true
-    [ -L "${fake_file_path}" ] && rm -f -- "${fake_file_path}"
-    if [[ ! -f "${fake_file_path}" ]]; then
-        printf '127.0.0.1       localhost\n::1             ip6-localhost\n' > "${fake_file_path}"
-    fi
-
-    brene_clone_perm "${fake_file_path}" "${path}" || true
-    brene_open_redirect "${path}" "${fake_file_path}" '3' || true
-
-    ${SUSFS_BIN} add_sus_kstat_statically "${path}" '100' 'default' 'default' '56' 'default' 'default' 'default' 'default' 'default' 'default' '1' '4096' 2>/dev/null || true
-fi
-
 # Spoof Android System Properties
 if [[ "${config_spoof_system_properties}" == "1" ]]; then
    brene_spoof_system_properties || true
@@ -665,20 +594,6 @@ fi
 # Spoof Vendor Security Patch Level Property
 if [[ "${config_spoof_vendor_security_patch_level_property}" == "1" ]]; then
    brene_spoof_vendor_security_patch_props || true
-fi
-
-# Hide Suspicious PTYs
-if [[ "${config_hide_suspicious_pty}" == "1" ]]; then
-	if [[ "${config_brene_logs}" == "1" ]]; then
-			brene_log ""
-			brene_log "####################"
-			brene_log "Hide Suspicious PTYs"
-			brene_log "####################"
-	fi
-
-	for i in $(seq 0 9); do
-		brene_sus_path_loop "/dev/pts/${i}" || true
-	done
 fi
 
 if [[ "${config_brene_logs}" == "1" ]]; then
