@@ -82,7 +82,7 @@ susfs_ver=$(${SUSFS_BIN} show version 2>/dev/null)
 # Upstream v0.0.75: only these kernel/ABI versions are supported. 2.4.x is
 # accepted because upstream's README states "2.4.0+".
 case "${susfs_ver}" in
-	v2.2.0|v2.3.0|v2.4.*)
+	v2.2.0|v2.3.0|v2.4.*|v2.5.*)
 		echo "[✅] Installed SuSFS version: ${susfs_ver}"
 		;;
 	*)
