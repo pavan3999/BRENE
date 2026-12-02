@@ -122,7 +122,6 @@ if [ -e "${PERSISTENT_DIR}/config.sh" ]; then
       config_umount_suspicious_mounts) config_umount_suspicious_mounts="$v" ;;
       config_spoof_uname) config_spoof_uname="$v" ;;
       config_usb_debugging) config_usb_debugging="$v" ;;
-      config_spoof_verified_boot_hash) config_spoof_verified_boot_hash="$v" ;;
       config_wireless_debugging) config_wireless_debugging="$v" ;;
       *) continue ;; # unknown config_ key: ignore
     esac

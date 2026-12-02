@@ -147,7 +147,7 @@ else
 
 		# Renamed keys: handled by the migration blocks below (old value wins over defaults).
 		case "${key}" in
-			config_spoof_os_security_patch_level_property|config_spoof_uname|config_custom_spoof_uname|config_hide_suspicious_pty|config_spoof_verified_boot_hash) continue ;;
+			config_spoof_os_security_patch_level_property|config_spoof_uname|config_custom_spoof_uname|config_hide_suspicious_pty) continue ;;
 		esac
 
 		if awk -F= -v k="${key}" '$1==k{found=1; exit} END{exit !found}' "${PERSISTENT_DIR}/config.sh"; then
@@ -192,8 +192,7 @@ else
 	for _brene_pair in \
 		"config_uname_spoofing config_spoof_uname" \
 		"config_custom_uname_spoofing config_custom_spoof_uname" \
-		"config_hide_suspicious_ptys config_hide_suspicious_pty" \
-		"config_verified_boot_hash config_spoof_verified_boot_hash"; do
+		"config_hide_suspicious_ptys config_hide_suspicious_pty"; do
 		_brene_old_key="${_brene_pair%% *}"
 		_brene_new_key="${_brene_pair##* }"
 		if tr -d '\r' < "${PERSISTENT_DIR}/config.sh" 2>/dev/null | grep -q "^${_brene_new_key}="; then

@@ -101,7 +101,6 @@ if [ -e "${PERSISTENT_DIR}/config.sh" ]; then
       config_umount_suspicious_mounts) config_umount_suspicious_mounts="$v" ;;
       config_spoof_uname) config_spoof_uname="$v" ;;
       config_usb_debugging) config_usb_debugging="$v" ;;
-      config_spoof_verified_boot_hash) config_spoof_verified_boot_hash="$v" ;;
       config_wireless_debugging) config_wireless_debugging="$v" ;;
       *) continue ;; # unknown config_ key: ignore
     esac
@@ -649,14 +648,6 @@ if [[ "${config_pif_props}" == "1" ]]; then
 	resetprop | grep -iE "pihook|pixelprops|spoof" | awk -F'[][]' '{print $2}' | grep -E '^[a-zA-Z0-9_.-]+$' | while IFS= read -r prop; do
 		resetprop -d -p "${prop}"
 	done
-fi
-
-# Android Verified Boot Hash Spoofing
-if [[ "${config_spoof_verified_boot_hash}" != '' ]]; then
-	case "${config_spoof_verified_boot_hash}" in
-		*[!0-9a-fA-F]*|"") ;;
-		*) [ "${#config_spoof_verified_boot_hash}" -eq 64 ] && resetprop_n "ro.boot.vbmeta.digest" "${config_spoof_verified_boot_hash}" ;;
-	esac
 fi
 
 

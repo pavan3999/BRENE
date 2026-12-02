@@ -392,9 +392,6 @@ function isValidConfigValue(config, value) {
 	const v = String(value)
 	if (config === 'config_custom_uname_kernel_release') return isValidUnameRelease(v)
 	if (config === 'config_custom_uname_kernel_version') return isValidUnameVersion(v)
-	if (config.indexOf('spoof_verified_boot_hash') !== -1) {
-		return /^[0-9a-fA-F]{64}$/.test(v.trim())
-	}
 	return true
 }
 function updateConfig(config, value) {
@@ -459,9 +456,6 @@ exec(`cat ${PERSISTENT_DIR}/config.sh`).then((result) => {
 	// custom uname
 	document.getElementById('custom_uname_release').value = configValues['config_custom_uname_kernel_release'] ?? ''
 	document.getElementById('custom_uname_version').value = configValues['config_custom_uname_kernel_version'] ?? ''
-
-	// Verified Boot Hash
-	document.getElementById('vbh_text_field').value = configValues['config_spoof_verified_boot_hash'] ?? ''
 
 	// toggle
 	configs.forEach((config) => {
@@ -645,8 +639,6 @@ if (resetDialog && resetButton) {
                                         freshConfigValues['config_custom_uname_kernel_release'] ?? ''
                                 document.getElementById('custom_uname_version').value =
                                         freshConfigValues['config_custom_uname_kernel_version'] ?? ''
-                                document.getElementById('vbh_text_field').value =
-                                        freshConfigValues['config_spoof_verified_boot_hash'] ?? ''
 
                                 toast('Success')
                         })
@@ -750,34 +742,6 @@ if (resetDialog && resetButton) {
 	document.getElementById(`button_custom_uname_apply`).onclick = () => {
 		updateUname(unameRelease.value, unameVersion.value)
 	}
-})()
-
-// Verified Boot Hash
-;(async () => {
-	const textField = document.getElementById('vbh_text_field')
-	const button = document.getElementById('vbh_button')
-
-	button.addEventListener('click', () => {
-		const digest = textField.value.trim()
-
-		if (digest === '') {
-			toast('Missing verified boot hash')
-			return
-		}
-		if (!/^[0-9a-fA-F]{64}$/.test(digest)) {
-			toast('Invalid verified boot hash')
-			return
-		}
-		updateConfig2('config_spoof_verified_boot_hash', digest)
-		const safeDigest = `'${digest.replace(/'/g, "'\\''")}'`
-		exec(`resetprop -n ro.boot.vbmeta.digest ${safeDigest}`).then((result) => {
-                        if (result.errno === 0) {
-                                toast('Reboot not required')
-                        } else {
-                                toast('Failed to update prop')
-                        }
-                })
-	})
 })()
 
 //
