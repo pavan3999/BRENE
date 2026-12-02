@@ -750,6 +750,126 @@ if [[ "${config_hide_third_party_apps}" == "1" ]]; then
 	[ -f "${MODDIR}/apply_uid_filter.sh" ] && config_brene_logs="${config_brene_logs}" config_hide_all_apps_with_uid_10000_and_above="${config_hide_all_apps_with_uid_10000_and_above}" sh "${MODDIR}/apply_uid_filter.sh"
 fi
 
+# Developer Options
+if [[ "${config_developer_options}" == "1" ]]; then
+	command -v settings >/dev/null 2>&1 && settings put global development_settings_enabled 1
+elif [[ "${config_developer_options}" == "0" ]]; then
+	command -v settings >/dev/null 2>&1 && settings put global development_settings_enabled 0
+fi
+
+# USB Debugging
+if [[ "${config_usb_debugging}" == "1" ]]; then
+	command -v settings >/dev/null 2>&1 && settings put global adb_enabled 1
+elif [[ "${config_usb_debugging}" == "0" ]]; then
+	command -v settings >/dev/null 2>&1 && settings put global adb_enabled 0
+fi
+
+# Wireless Debugging
+if [[ "${config_wireless_debugging}" == "1" ]]; then
+	command -v settings >/dev/null 2>&1 && settings put global adb_wifi_enabled 1
+elif [[ "${config_wireless_debugging}" == "0" ]]; then
+	command -v settings >/dev/null 2>&1 && settings put global adb_wifi_enabled 0
+fi
+
+# Disable Child Process Restrictions
+if [[ "${config_disable_child_process_restrictions}" == "1" ]]; then
+        # No -p (--persistent): upstream e6bcf86 removed it because a persistent
+        # resetprop broke this override on some devices.
+        resetprop -n persist.sys.fflag.override.settings_enable_monitor_phantom_procs false 2>/dev/null || true
+fi
+
+# Spoof /system/lib64/libstagefright.so
+if [[ "${config_spoof_libstagefright}" == "1" ]]; then
+        if [[ "${config_brene_logs}" == "1" ]]; then
+                brene_log ""
+                brene_log "########################"
+                brene_log "Spoof libstagefright"
+                brene_log "########################"
+        fi
+        path=/system/lib64/libstagefright.so
+        safe="$(printf '%s' "${path}" | tr '/' '_')"
+        fake_file_path="${PERSISTENT_DIR}/fake_files/${safe}"
+        busybox chcon --reference="${path}" "${PERSISTENT_DIR}/fake_files" 2>/dev/null || true
+        [ -L "${fake_file_path}" ] && rm -f -- "${fake_file_path}"
+        [[ ! -f "${fake_file_path}" ]] && {
+                touch "${fake_file_path}"
+        }
+
+        brene_clone_perm "${fake_file_path}" "${path}" || true
+
+        brene_open_redirect "${path}" "${fake_file_path}" '3' || true
+fi
+
+# Hide LineageOS Strings
+if [[ "${config_hide_lineage_strings}" == "1" ]]; then
+	if [[ "${config_brene_logs}" == "1" ]]; then
+		brene_log ""
+		brene_log "########################"
+		brene_log "Hide LineageOS Strings"
+		brene_log "########################"
+	fi
+	brene_find /system /system_ext /vendor /product \( -iname "*sepolicy.cil" -o -iname "*file_contexts" \) -print0 | while IFS= read -r -d '' path; do
+		safe="$(printf '%s' "$path" | tr '/' '_')"
+		fake_file_path="${PERSISTENT_DIR}/fake_files/${safe}"
+		busybox chcon --reference="${path}" "${PERSISTENT_DIR}/fake_files" 2>/dev/null || true
+		[ -L "${fake_file_path}" ] && rm -f -- "${fake_file_path}"
+                if [[ ! -f "${fake_file_path}" ]]; then
+                        cp "${path}" "${fake_file_path}" || continue
+                        sed -i "s/lineage//g" "${fake_file_path}"
+                fi
+
+                brene_clone_perm "${fake_file_path}" "${path}" || true
+		brene_open_redirect "${path}" "${fake_file_path}" '3' || true
+	done
+
+	brene_find /system_ext/etc/permissions -maxdepth 1 -iname "Updater.xml" -print0 | while IFS= read -r -d '' path; do
+		[ -e "${path}" ] || continue
+		safe="$(printf '%s' "${path}" | tr '/' '_')"
+			fake_file_path="${PERSISTENT_DIR}/fake_files/${safe}"
+			busybox chcon --reference="${path}" "${PERSISTENT_DIR}/fake_files" 2>/dev/null || true
+			[ -L "${fake_file_path}" ] && rm -f -- "${fake_file_path}"
+			if [[ ! -f "${fake_file_path}" ]]; then
+				cp "${path}" "${fake_file_path}" || continue
+				sed -i "s/lineage//g" "${fake_file_path}"
+			fi
+
+			brene_clone_perm "${fake_file_path}" "${path}" || true
+			brene_open_redirect "${path}" "${fake_file_path}" '3' || true
+	done
+fi
+
+# Hide LineageOS Strings in RC files
+if [[ "${config_hide_lineage_strings}" == "1" ]]; then
+        if [[ "${config_brene_logs}" == "1" ]]; then
+                brene_log ""
+                brene_log "########################"
+                brene_log "Hide LineageOS Strings (RC)"
+                brene_log "########################"
+        fi
+        brene_find /system /system_ext /vendor /product -iname "*.rc" -print0 | while IFS= read -r -d '' path; do
+                if grep -iq "lineage" "${path}"; then
+                        safe="$(printf '%s' "$path" | tr '/' '_')"
+                        fake_file_path="${PERSISTENT_DIR}/fake_files/${safe}"
+
+                        [[ ! -d "${PERSISTENT_DIR}/fake_files" ]] && mkdir -p "${PERSISTENT_DIR}/fake_files"
+                        busybox chcon --reference="${path}" "${PERSISTENT_DIR}/fake_files" 2>/dev/null || true
+                        [ -L "${fake_file_path}" ] && rm -f -- "${fake_file_path}"
+                        if [[ ! -f "${fake_file_path}" ]]; then
+                                cp "${path}" "${fake_file_path}" || continue
+                                sed -i "s/lineage//g" "${fake_file_path}"
+                        fi
+
+                        brene_clone_perm "${fake_file_path}" "${path}" || true
+                        brene_open_redirect "${path}" "${fake_file_path}" '3' || true
+                fi
+        done
+fi
+
+# Hide OEM unlocking toggle
+if [[ "${config_hide_oem_unlocking_toggle}" == "1" ]]; then
+    if_prop_exits_resetprop_n "ro.oem_unlock_supported" "0"
+fi
+
 resetprop -c --force 2>/dev/null || true
 
 if [[ "${config_brene_logs}" == "1" ]]; then
