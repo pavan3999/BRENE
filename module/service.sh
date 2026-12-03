@@ -130,6 +130,22 @@ if [[ -e "${PERSISTENT_DIR}/custom_sus_kstat.txt" ]] && grep -qEv '^[[:space:]]*
         done < "${PERSISTENT_DIR}/custom_sus_kstat.txt"
 fi
 
+# /data/local/tmp inode spoof. post-boot.sh does this too, but boot-completed.sh
+# - which is what starts post-boot.sh - does not run on every ROM/boot, and the
+# inode is a runtime artifact any app can stat. Own it from the stage that is
+# guaranteed to run, and treat a re-registration as success.
+if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/local/tmp ] && [ ! -L /data/local/tmp ]; then
+	if ! _kstat_out=$(${SUSFS_BIN} add_sus_kstat_statically "/data/local/tmp" '100' 'default' 'default' '4096' 'default' 'default' 'default' 'default' 'default' 'default' '8' '4096' 2>&1); then
+		case "${_kstat_out}" in
+			*[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] already registered (service.sh)" ;;
+			*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] service.sh FAILED: ${_kstat_out}" ;;
+		esac
+	elif [[ "${config_brene_logs}" == "1" ]]; then
+		brene_log "[sus_kstat:/data/local/tmp] service.sh OK (ino 100)"
+	fi
+	unset _kstat_out
+fi
+
 # The manager does not run boot-completed.sh on every ROM/boot, so apply the
 # getpriority uid filter here too: wait for boot to complete, then let
 # apply_uid_filter.sh build the list (PackageManager is ready by then).
