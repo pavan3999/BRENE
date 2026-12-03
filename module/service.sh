@@ -163,11 +163,21 @@ if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/loc
 		[ "$i" -lt 150 ] || exit 0
 		sleep 5
 		_kout=$(${SUSFS_BIN} add_sus_kstat_statically "/data/local/tmp" '100' 'default' 'default' '4096' 'default' 'default' 'default' 'default' 'default' 'default' '8' '4096' 2>&1)
+		_krc=$?
+		# Empty output is not success: report the exit code, otherwise a silent
+		# failure looks identical to a silent success in the log.
 		case "${_kout}" in
-			*[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register: already present" ;;
-			"") [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register OK (ino 100)" ;;
-			*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register FAILED: ${_kout}" ;;
+			*[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register: already present (rc=${_krc})" ;;
+			"")
+				if [ "${_krc}" -eq 0 ]; then
+					[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register OK rc=0 (ino 100)"
+				else
+					[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register FAILED rc=${_krc} (no message)"
+				fi
+				;;
+			*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register FAILED rc=${_krc}: ${_kout}" ;;
 		esac
+		unset _kout _krc
 	) >/dev/null 2>&1 &
 fi
 
