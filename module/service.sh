@@ -146,13 +146,18 @@ if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/loc
 	unset _kstat_out
 fi
 
-# Re-register the same entry once boot has actually completed.
+# Re-register the same entry on a schedule after boot completes.
 #
 # Registering at service time is not enough on this platform: the entry is
-# accepted (susfs replies OK) but does not match what apps later stat, and a
-# manual call after boot works where the boot-time one does not. The directory
-# is recreated during boot completion, so an entry recorded against the earlier
-# object stops matching. Wait for sys.boot_completed, then register again.
+# accepted (susfs replies OK) but does not match what apps later stat, while a
+# manual call after boot works immediately. susfs keys the entry to the
+# target's inode as it exists at registration time, and /data/local/tmp is a
+# different inode during boot than the one it settles on, so a single early
+# registration records an object that no longer exists afterwards.
+#
+# There is no way to read the settled inode from here - root always sees the
+# real one, spoof or not - so re-register on a slow schedule instead of
+# guessing a single delay. Bounded, backgrounded, and it stops on its own.
 if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/local/tmp ] && [ ! -L /data/local/tmp ]; then
 	(
 		i=0
@@ -161,23 +166,29 @@ if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/loc
 			i=$((i + 1))
 		done
 		[ "$i" -lt 150 ] || exit 0
-		sleep 5
-		_kout=$(${SUSFS_BIN} add_sus_kstat_statically "/data/local/tmp" '100' 'default' 'default' '4096' 'default' 'default' 'default' 'default' 'default' 'default' '8' '4096' 2>&1)
-		_krc=$?
-		# Empty output is not success: report the exit code, otherwise a silent
-		# failure looks identical to a silent success in the log.
-		case "${_kout}" in
-			*[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register: already present (rc=${_krc})" ;;
-			"")
-				if [ "${_krc}" -eq 0 ]; then
-					[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register OK rc=0 (ino 100)"
-				else
-					[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register FAILED rc=${_krc} (no message)"
-				fi
-				;;
-			*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register FAILED rc=${_krc}: ${_kout}" ;;
-		esac
-		unset _kout _krc
+		# 15 attempts, one per minute: covers anything that settles within a
+		# quarter of an hour after boot without polling the kernel in a loop.
+		n=0
+		while [ "$n" -lt 15 ]; do
+			sleep 60
+			n=$((n + 1))
+			_kout=$(${SUSFS_BIN} add_sus_kstat_statically "/data/local/tmp" '100' 'default' 'default' '4096' 'default' 'default' 'default' 'default' 'default' 'default' '8' '4096' 2>&1)
+			_krc=$?
+			# Empty output is not success: report the exit code, otherwise a
+			# silent failure looks identical to a silent success in the log.
+			case "${_kout}" in
+				*[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] re-register ${n}/15: already present (rc=${_krc})" ;;
+				"")
+					if [ "${_krc}" -eq 0 ]; then
+						[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] re-register ${n}/15 OK rc=0"
+					else
+						[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] re-register ${n}/15 FAILED rc=${_krc} (no message)"
+					fi
+					;;
+				*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] re-register ${n}/15 FAILED rc=${_krc}: ${_kout}" ;;
+			esac
+		done
+		unset _kout _krc n
 	) >/dev/null 2>&1 &
 fi
 
