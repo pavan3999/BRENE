@@ -154,7 +154,7 @@ brene_spoof_system_properties() {
 	if_prop_exits_resetprop_n "ro.allow.mock.location" "0"
 	if_prop_exits_resetprop_n "ro.secureboot.devicelock" "1"
 	resetprop_n "ro.secure" "1"
-	resetprop_n "ro.secureboot.lockstate" "locked"
+	if_prop_exits_resetprop_n "ro.secureboot.lockstate" "locked"
 	if_prop_exits_resetprop_n "ro.is_ever_orange" "0"
 	resetprop_n "ro.bootmode" "normal"
 	resetprop_n "ro.bootimage.build.tags" "release-keys"
@@ -164,7 +164,7 @@ brene_spoof_system_properties() {
 	if_prop_exits_resetprop_n "vendor.boot.vbmeta.device_state" "locked"
 	if_prop_exits_resetprop_n "vendor.boot.verifiedbootstate" "green"
 
-	resetprop_n "ro.boot.flash.locked" "1"
+	if_prop_exits_resetprop_n "ro.boot.flash.locked" "1"
 	if_prop_exits_resetprop_n "ro.boot.realme.lockstate" "1"
 	if_prop_exits_resetprop_n "ro.boot.realmebootstate" "green"
 	resetprop_n "ro.boot.verifiedbootstate" "green"
