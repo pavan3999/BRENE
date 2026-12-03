@@ -151,6 +151,7 @@ brene_spoof_system_properties() {
 	# vendor init triggers.
 	resetprop_n "ro.debuggable" "0"
 	resetprop_n "ro.force.debuggable" "0"
+	if_prop_exits_resetprop_n "ro.allow.mock.location" "0"
 	if_prop_exits_resetprop_n "ro.secureboot.devicelock" "1"
 	resetprop_n "ro.secure" "1"
 	resetprop_n "ro.secureboot.lockstate" "locked"
@@ -159,6 +160,7 @@ brene_spoof_system_properties() {
 	resetprop_n "ro.bootimage.build.tags" "release-keys"
 	resetprop_n "ro.build.type" "user"
 	resetprop_n "ro.build.tags" "release-keys"
+	if_prop_exits_resetprop_n "ro.build.keys" "release-keys"
 	resetprop_n "vendor.boot.vbmeta.device_state" "locked"
 	resetprop_n "vendor.boot.verifiedbootstate" "green"
 
@@ -173,6 +175,7 @@ brene_spoof_system_properties() {
 	size=$(blockdev --getsize64 "/dev/block/by-name/vbmeta$(resetprop ro.boot.slot_suffix)" 2>/dev/null); [[ -n "$size" ]] && resetprop_n "ro.boot.vbmeta.size" "$size"
 	resetprop_n "ro.boot.vbmeta.hash_alg" "sha256"
 	resetprop_n "ro.boot.vbmeta.avb_version" "1.3"
+	if_prop_exits_resetprop_n "ro.boot.avb_version" "1.3"
 	resetprop_n "ro.boot.vbmeta.device_state" "locked"
 	resetprop_n "ro.boot.vbmeta.invalidate_on_error" "yes"
 
