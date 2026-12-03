@@ -155,7 +155,11 @@ brene_spoof_system_properties() {
 	if_prop_exits_resetprop_n "ro.secureboot.devicelock" "1"
 	resetprop_n "ro.secure" "1"
 	if_prop_exits_resetprop_n "ro.secureboot.lockstate" "locked"
-	if_prop_exits_resetprop_n "ro.is_ever_orange" "0"
+	# ro.is_ever_orange is deliberately left alone. Setting it to "0" reads as
+	# "bootloader unlocked" to TrustAttestor (checker_environment.cpp:
+	# IsAbnormalBootloaderProp tests GetPropValue("ro.is_ever_orange") == "0"),
+	# and on this platform init does not set the property at all, so writing it
+	# only ever creates a value that was never there.
 	resetprop_n "ro.bootmode" "normal"
 	resetprop_n "ro.bootimage.build.tags" "release-keys"
 	resetprop_n "ro.build.type" "user"
