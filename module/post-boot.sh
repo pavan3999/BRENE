@@ -414,7 +414,15 @@ if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]]; then
         # add_sus_kstat_statically </path/of/file_or_directory> <ino> <dev> <nlink> <size> <atime> <atime_nsec> <mtime> <mtime_nsec> <ctime> <ctime_nsec> <blocks> <blksize>
         # ino -> %i, dev -> %d, nlink -> %h, atime -> %X, mtime -> %Y, ctime -> %Z, size -> %s, blocks -> %b, blksize -> %B
         # Example: stat -c %i <path>
-        ${SUSFS_BIN} add_sus_kstat_statically "${target_folder}" '100' 'default' 'default' '4096' 'default' 'default' 'default' 'default' 'default' 'default' '8' '4096' 2>/dev/null || true
+        # Never swallow the result: if the kernel lacks CONFIG_KSU_SUSFS_SUS_KSTAT,
+        # or rejects the field count, the real inode stays visible and the whole
+        # point of this block is lost silently.
+        if ! _kstat_out=$(${SUSFS_BIN} add_sus_kstat_statically "${target_folder}" '100' 'default' 'default' '4096' 'default' 'default' 'default' 'default' 'default' 'default' '8' '4096' 2>&1); then
+                [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] FAILED: ${_kstat_out}"
+        elif [[ "${config_brene_logs}" == "1" ]]; then
+                brene_log "[sus_kstat:/data/local/tmp] OK (ino 100)"
+        fi
+        unset _kstat_out
         fi
 fi
 
