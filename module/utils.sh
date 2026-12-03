@@ -141,7 +141,7 @@ if_prop_exits_resetprop_n() {
 # }
 
 brene_spoof_system_properties() {
-	local size sdk
+	local sdk
 	resetprop_n "init.svc.adbd" "stopped"
 	resetprop_n "init.svc_debug_pid.adbd" ""
 	resetprop_n "persist.sys.usb.config" "mtp"
@@ -171,7 +171,10 @@ brene_spoof_system_properties() {
 	resetprop_n "ro.boot.veritymode" "enforcing"
 	if_prop_exits_resetprop_n "ro.boot.veritymode.managed" "yes"
 
-	size=$(blockdev --getsize64 "/dev/block/by-name/vbmeta$(resetprop ro.boot.slot_suffix)" 2>/dev/null); [[ -n "$size" ]] && resetprop_n "ro.boot.vbmeta.size" "$size"
+	# ro.boot.vbmeta.size is the size of the vbmeta IMAGE, which init already
+	# derives from androidboot.vbmeta.size (e.g. 11072). Overwriting it with the
+	# raw partition size from blockdev replaced a correct bootloader-reported
+	# value with a different number, which is a mismatch anything can spot.
 	resetprop_n "ro.boot.vbmeta.hash_alg" "sha256"
 	resetprop_n "ro.boot.vbmeta.avb_version" "1.3"
 	if_prop_exits_resetprop_n "ro.boot.avb_version" "1.3"
