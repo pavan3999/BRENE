@@ -226,8 +226,13 @@ if [[ "${config_spoof_cmdline_or_bootconfig}" == "1" ]]; then
 		[ -L "${FAKE_BOOTCONFIG}" ] && rm -f -- "${FAKE_BOOTCONFIG}"
 
 		cat /proc/bootconfig > "${FAKE_BOOTCONFIG}"
-		sed -i 's/androidboot.warranty_bit = "1"/androidboot.warranty_bit = "0"/' "${FAKE_BOOTCONFIG}"
-		sed -i 's/androidboot.verifiedbootstate = "orange"/androidboot.verifiedbootstate = "green"/' "${FAKE_BOOTCONFIG}"
+		# Normalise every value rather than matching one exact literal: the
+		# bootloader copy is the raw one, so device_state reads "unlocked" and
+		# verifiedbootstate can be "orange" (unlocked) or "yellow" (custom key).
+		sed -i 's/androidboot\.verifiedbootstate = "[^"]*"/androidboot.verifiedbootstate = "green"/' "${FAKE_BOOTCONFIG}"
+		sed -i 's/androidboot\.vbmeta\.device_state = "[^"]*"/androidboot.vbmeta.device_state = "locked"/' "${FAKE_BOOTCONFIG}"
+		sed -i 's/androidboot\.flash\.locked = "[^"]*"/androidboot.flash.locked = "1"/' "${FAKE_BOOTCONFIG}"
+		sed -i 's/androidboot\.warranty_bit = "[^"]*"/androidboot.warranty_bit = "0"/' "${FAKE_BOOTCONFIG}"
 		if [[ -s "${FAKE_BOOTCONFIG}" ]]; then
 			${SUSFS_BIN} set_cmdline_or_bootconfig "${FAKE_BOOTCONFIG}" 2>/dev/null || true
 		elif [[ "${config_brene_logs}" == "1" ]]; then
@@ -238,8 +243,10 @@ if [[ "${config_spoof_cmdline_or_bootconfig}" == "1" ]]; then
 		[ -L "${FAKE_CMDLINE}" ] && rm -f -- "${FAKE_CMDLINE}"
 
 		cat /proc/cmdline > "${FAKE_CMDLINE}"
-		sed -i 's/androidboot.warranty_bit=1/androidboot.warranty_bit=0/' "${FAKE_CMDLINE}"
-		sed -i 's/androidboot.verifiedbootstate=orange/androidboot.verifiedbootstate=green/' "${FAKE_CMDLINE}"
+		sed -i 's/androidboot\.verifiedbootstate=[^ ]*/androidboot.verifiedbootstate=green/' "${FAKE_CMDLINE}"
+		sed -i 's/androidboot\.vbmeta\.device_state=[^ ]*/androidboot.vbmeta.device_state=locked/' "${FAKE_CMDLINE}"
+		sed -i 's/androidboot\.flash\.locked=[^ ]*/androidboot.flash.locked=1/' "${FAKE_CMDLINE}"
+		sed -i 's/androidboot\.warranty_bit=[^ ]*/androidboot.warranty_bit=0/' "${FAKE_CMDLINE}"
 		if [[ -s "${FAKE_CMDLINE}" ]]; then
 			${SUSFS_BIN} set_cmdline_or_bootconfig "${FAKE_CMDLINE}" 2>/dev/null || true
 		elif [[ "${config_brene_logs}" == "1" ]]; then
