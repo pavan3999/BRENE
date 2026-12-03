@@ -418,7 +418,10 @@ if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]]; then
         # or rejects the field count, the real inode stays visible and the whole
         # point of this block is lost silently.
         if ! _kstat_out=$(${SUSFS_BIN} add_sus_kstat_statically "${target_folder}" '100' 'default' 'default' '4096' 'default' 'default' 'default' 'default' 'default' 'default' '8' '4096' 2>&1); then
-                [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] FAILED: ${_kstat_out}"
+                case "${_kstat_out}" in
+                        *[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] already registered" ;;
+                        *) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] FAILED: ${_kstat_out}" ;;
+                esac
         elif [[ "${config_brene_logs}" == "1" ]]; then
                 brene_log "[sus_kstat:/data/local/tmp] OK (ino 100)"
         fi
