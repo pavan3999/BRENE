@@ -146,6 +146,31 @@ if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/loc
 	unset _kstat_out
 fi
 
+# Re-register the same entry once boot has actually completed.
+#
+# Registering at service time is not enough on this platform: the entry is
+# accepted (susfs replies OK) but does not match what apps later stat, and a
+# manual call after boot works where the boot-time one does not. The directory
+# is recreated during boot completion, so an entry recorded against the earlier
+# object stops matching. Wait for sys.boot_completed, then register again.
+if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/local/tmp ] && [ ! -L /data/local/tmp ]; then
+	(
+		i=0
+		while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ] && [ "$i" -lt 150 ]; do
+			sleep 2
+			i=$((i + 1))
+		done
+		[ "$i" -lt 150 ] || exit 0
+		sleep 5
+		_kout=$(${SUSFS_BIN} add_sus_kstat_statically "/data/local/tmp" '100' 'default' 'default' '4096' 'default' 'default' 'default' 'default' 'default' 'default' '8' '4096' 2>&1)
+		case "${_kout}" in
+			*[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register: already present" ;;
+			"") [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register OK (ino 100)" ;;
+			*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] late re-register FAILED: ${_kout}" ;;
+		esac
+	) >/dev/null 2>&1 &
+fi
+
 # The manager does not run boot-completed.sh on every ROM/boot, so apply the
 # getpriority uid filter here too: wait for boot to complete, then let
 # apply_uid_filter.sh build the list (PackageManager is ready by then).
