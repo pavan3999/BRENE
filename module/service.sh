@@ -146,49 +146,53 @@ if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/loc
 	unset _kstat_out
 fi
 
-# Re-register the same entry on a schedule after boot completes.
+# Re-register the same entry after boot, through su when it is available.
 #
-# Registering at service time is not enough on this platform: the entry is
-# accepted (susfs replies OK) but does not match what apps later stat, while a
-# manual call after boot works immediately. susfs keys the entry to the
-# target's inode as it exists at registration time, and /data/local/tmp is a
-# different inode during boot than the one it settles on, so a single early
-# registration records an object that no longer exists afterwards.
+# Fifteen direct attempts at one per minute all returned rc=0 and none of them
+# took effect, while the identical command run from a root shell works first
+# time, every time. Same binary, same arguments, same device number, same
+# minute - so the remaining variable is the SELinux domain the caller runs in.
+# A registration issued from the boot-script domain appears to be accepted and
+# ignored.
 #
-# There is no way to read the settled inode from here - root always sees the
-# real one, spoof or not - so re-register on a slow schedule instead of
-# guessing a single delay. Bounded, backgrounded, and it stops on its own.
+# Log the domain we are in, then try the su domain and fall back to direct.
 if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/local/tmp ] && [ ! -L /data/local/tmp ]; then
 	(
+		_ctx=$(cat /proc/self/attr/current 2>/dev/null)
+		[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] service.sh domain: ${_ctx}"
 		i=0
 		while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ] && [ "$i" -lt 150 ]; do
 			sleep 2
 			i=$((i + 1))
 		done
 		[ "$i" -lt 150 ] || exit 0
-		# 15 attempts, one per minute: covers anything that settles within a
-		# quarter of an hour after boot without polling the kernel in a loop.
-		n=0
-		while [ "$n" -lt 15 ]; do
-			sleep 60
-			n=$((n + 1))
-			_kout=$(${SUSFS_BIN} add_sus_kstat_statically "/data/local/tmp" '100' 'default' 'default' '4096' 'default' 'default' 'default' 'default' 'default' 'default' '8' '4096' 2>&1)
-			_krc=$?
-			# Empty output is not success: report the exit code, otherwise a
-			# silent failure looks identical to a silent success in the log.
-			case "${_kout}" in
-				*[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] re-register ${n}/15: already present (rc=${_krc})" ;;
-				"")
-					if [ "${_krc}" -eq 0 ]; then
-						[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] re-register ${n}/15 OK rc=0"
-					else
-						[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] re-register ${n}/15 FAILED rc=${_krc} (no message)"
-					fi
-					;;
-				*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] re-register ${n}/15 FAILED rc=${_krc}: ${_kout}" ;;
-			esac
+		sleep 10
+		_kargs="add_sus_kstat_statically /data/local/tmp 100 default default 4096 default default default default default default 8 4096"
+		_how=direct
+		for _su in /system/bin/su /debug_ramdisk/su /data/adb/ksu/bin/su; do
+			if [ -x "${_su}" ]; then
+				_kout=$(${_su} -c "${SUSFS_BIN} ${_kargs}" 2>&1)
+				_krc=$?
+				_how="su:${_su}"
+				break
+			fi
 		done
-		unset _kout _krc n
+		if [ -z "${_how##direct}" ]; then
+			_kout=$(${SUSFS_BIN} ${_kargs} 2>&1)
+			_krc=$?
+		fi
+		case "${_kout}" in
+			*[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] via ${_how}: already present (rc=${_krc})" ;;
+			"")
+				if [ "${_krc}" -eq 0 ]; then
+					[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] via ${_how}: OK rc=0"
+				else
+					[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] via ${_how}: FAILED rc=${_krc} (no message)"
+				fi
+				;;
+			*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] via ${_how}: FAILED rc=${_krc}: ${_kout}" ;;
+		esac
+		unset _kout _krc _ctx _how _kargs _su
 	) >/dev/null 2>&1 &
 fi
 
