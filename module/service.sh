@@ -146,20 +146,23 @@ if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/loc
 	unset _kstat_out
 fi
 
-# Re-register the same entry after boot, through su when it is available.
+# Re-register the same entry from init's mount namespace.
 #
-# Fifteen direct attempts at one per minute all returned rc=0 and none of them
-# took effect, while the identical command run from a root shell works first
-# time, every time. Same binary, same arguments, same device number, same
-# minute - so the remaining variable is the SELinux domain the caller runs in.
-# A registration issued from the boot-script domain appears to be accepted and
-# ignored.
+# Every registration from this script returns rc=0 and none of them take
+# effect, while the identical command from an interactive shell works and the
+# entry then persists. The difference is not the command, the arguments, the
+# domain or the timing - it is that this script's backgrounded subshell keeps
+# the mount namespace service.sh had at late_start service, captured before
+# KernelSU finished applying mounts. A susfs kstat entry records the target's
+# device number as resolved in the caller's namespace, so entries registered
+# from here can never match what apps see.
 #
-# Log the domain we are in, then try the su domain and fall back to direct.
+# The module's own comment block documents exactly this for sus_map and
+# prescribes nsenter. Log the device number we see so the next boot proves it.
 if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/local/tmp ] && [ ! -L /data/local/tmp ]; then
 	(
-		_ctx=$(cat /proc/self/attr/current 2>/dev/null)
-		[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] service.sh domain: ${_ctx}"
+		_kdev=$(stat -c '%d' /data/local/tmp 2>/dev/null)
+		[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] service.sh sees dev=${_kdev} ino=$(stat -c '%i' /data/local/tmp 2>/dev/null)"
 		i=0
 		while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ] && [ "$i" -lt 150 ]; do
 			sleep 2
@@ -168,18 +171,15 @@ if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/loc
 		[ "$i" -lt 150 ] || exit 0
 		sleep 10
 		_kargs="add_sus_kstat_statically /data/local/tmp 100 default default 4096 default default default default default default 8 4096"
-		_how=direct
-		for _su in /system/bin/su /debug_ramdisk/su /data/adb/ksu/bin/su; do
-			if [ -x "${_su}" ]; then
-				_kout=$(${_su} -c "${SUSFS_BIN} ${_kargs}" 2>&1)
-				_krc=$?
-				_how="su:${_su}"
-				break
-			fi
-		done
-		if [ -z "${_how##direct}" ]; then
-			_kout=$(${SUSFS_BIN} ${_kargs} 2>&1)
-			_krc=$?
+		if command -v nsenter >/dev/null 2>&1; then
+			_how=nsenter
+			_kout=$(nsenter -t 1 -m -- ${SUSFS_BIN} ${_kargs} 2>&1); _krc=$?
+		elif command -v busybox >/dev/null 2>&1 && busybox nsenter -t 1 -m true >/dev/null 2>&1; then
+			_how=busybox-nsenter
+			_kout=$(busybox nsenter -t 1 -m ${SUSFS_BIN} ${_kargs} 2>&1); _krc=$?
+		else
+			_how=direct
+			_kout=$(${SUSFS_BIN} ${_kargs} 2>&1); _krc=$?
 		fi
 		case "${_kout}" in
 			*[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] via ${_how}: already present (rc=${_krc})" ;;
@@ -192,7 +192,7 @@ if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/loc
 				;;
 			*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] via ${_how}: FAILED rc=${_krc}: ${_kout}" ;;
 		esac
-		unset _kout _krc _ctx _how _kargs _su
+		unset _kout _krc _kdev _how _kargs
 	) >/dev/null 2>&1 &
 fi
 
