@@ -411,28 +411,6 @@ if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]]; then
         chmod 0771 "${target_folder}"
         chown shell:shell "${target_folder}"
         chcon u:object_r:shell_data_file:s0 "${target_folder}"
-        # add_sus_kstat_statically </path/of/file_or_directory> <ino> <dev> <nlink> <size> <atime> <atime_nsec> <mtime> <mtime_nsec> <ctime> <ctime_nsec> <blocks> <blksize>
-        # ino -> %i, dev -> %d, nlink -> %h, atime -> %X, mtime -> %Y, ctime -> %Z, size -> %s, blocks -> %b, blksize -> %B
-        # Example: stat -c %i <path>
-        # Never swallow the result: if the kernel lacks CONFIG_KSU_SUSFS_SUS_KSTAT,
-        # or rejects the field count, the real inode stays visible and the whole
-        # point of this block is lost silently.
-        _kstat_out=$(${SUSFS_BIN} add_sus_kstat_statically "${target_folder}" '100' 'default' 'default' '4096' 'default' 'default' 'default' 'default' 'default' 'default' '8' '4096' 2>&1)
-        _kstat_rc=$?
-        # Report the exit code: an empty reply with rc=0 and an empty reply with
-        # rc!=0 look identical in the log otherwise.
-        case "${_kstat_out}" in
-                *[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] already registered (rc=${_kstat_rc})" ;;
-                "")
-                        if [ "${_kstat_rc}" -eq 0 ]; then
-                                [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] OK rc=0 (ino 100)"
-                        else
-                                [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] FAILED rc=${_kstat_rc} (no message)"
-                        fi
-                        ;;
-                *) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] FAILED rc=${_kstat_rc}: ${_kstat_out}" ;;
-        esac
-        unset _kstat_out
         fi
 fi
 

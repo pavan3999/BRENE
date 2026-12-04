@@ -130,22 +130,6 @@ if [[ -e "${PERSISTENT_DIR}/custom_sus_kstat.txt" ]] && grep -qEv '^[[:space:]]*
         done < "${PERSISTENT_DIR}/custom_sus_kstat.txt"
 fi
 
-# /data/local/tmp inode spoof. post-boot.sh does this too, but boot-completed.sh
-# - which is what starts post-boot.sh - does not run on every ROM/boot, and the
-# inode is a runtime artifact any app can stat. Own it from the stage that is
-# guaranteed to run, and treat a re-registration as success.
-if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/local/tmp ] && [ ! -L /data/local/tmp ]; then
-	if ! _kstat_out=$(${SUSFS_BIN} add_sus_kstat_statically "/data/local/tmp" '100' 'default' 'default' '4096' 'default' 'default' 'default' 'default' 'default' 'default' '8' '4096' 2>&1); then
-		case "${_kstat_out}" in
-			*[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] already registered (service.sh)" ;;
-			*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] service.sh FAILED: ${_kstat_out}" ;;
-		esac
-	elif [[ "${config_brene_logs}" == "1" ]]; then
-		brene_log "[sus_kstat:/data/local/tmp] service.sh OK (ino 100)"
-	fi
-	unset _kstat_out
-fi
-
 # Re-register the same entry from init's mount namespace.
 #
 # Every registration from this script returns rc=0 and none of them take
