@@ -4,25 +4,26 @@
 #
 # Why this exists: susfs add_sus_kstat_statically is accepted (rc=0) from a
 # boot-script context and never applied on some ROMs, while the identical call
-# from an interactive root shell works. A physical RENAME_EXCHANGE has no
-# kernel interface to go through and no registration for anything to drop, so
-# it is not affected by whichever context the caller happens to run in.
+# from an interactive root shell works. A directory rename goes through no
+# kernel interface and has no registration for anything to drop, so the
+# caller's context does not matter.
 #
-# The exchange technique is adopted from Inode-Hijacker v2.3.1 by YiJieqwq
-# (MIT licence) - https://github.com/YiJieqwq/Inode-Hijacker
+# The exchange is three plain renames rather than RENAME_EXCHANGE: Android's
+# toybox mv has no -x on this platform, and three renames of same-filesystem
+# directories are equally cheap. They are not atomic, so every step rolls back.
+#
+# Technique adopted from Inode-Hijacker v2.3.1 by YiJieqwq (MIT licence)
+# https://github.com/YiJieqwq/Inode-Hijacker
 #
 # Usage: sh tmp_inode_swap.sh [target] [max_inode]
 #   target    directory to renumber          (default /data/local/tmp)
 #   max_inode highest acceptable inode       (default 10000)
 #
 # Exits 0 when the target already has an acceptable inode or the swap
-# succeeded, 1 when it could not be done. Never leaves a half-swapped state:
-# every step after the exchange is verified, and the exchange itself is the
-# only atomic operation.
+# succeeded, 1 when it could not be done.
 
 TARGET="${1:-/data/local/tmp}"
 MAX_INODE="${2:-10000}"
-TOYBOX=/system/bin/toybox
 PERSISTENT_DIR=/data/adb/brene
 
 log() {
@@ -34,7 +35,6 @@ die() { log "ABORT: $*"; exit 1; }
 
 [ -d "${TARGET}" ] || die "${TARGET} is not a directory"
 [ -L "${TARGET}" ] && die "${TARGET} is a symlink"
-[ -x "${TOYBOX}" ] || die "toybox missing"
 
 CUR_INO=$(stat -c '%i' "${TARGET}" 2>/dev/null)
 case "${CUR_INO}" in ''|*[!0-9]*) die "cannot read the inode of ${TARGET}" ;; esac
@@ -47,27 +47,10 @@ TARGET_GID=$(stat -c '%g' "${TARGET}" 2>/dev/null)
 TARGET_CTX=$(ls -Zd "${TARGET}" 2>/dev/null | awk '{print $1}')
 TARGET_ENTRIES=$(ls -A "${TARGET}" 2>/dev/null | wc -l)
 
-# RENAME_EXCHANGE must actually work, otherwise mv silently degrades to
-# copy+delete and we would destroy the contents. Probe it on two throwaway
-# directories rather than trusting --help, which varies between toybox builds.
-PROBE=$(mktemp -d /data/.brene_swap_probe.XXXXXX 2>/dev/null) || die "cannot create a probe directory"
-mkdir "${PROBE}/a" "${PROBE}/b" 2>/dev/null || { rm -rf "${PROBE}"; die "cannot create probe dirs"; }
-PROBE_INO=$(stat -c '%i' "${PROBE}/a" 2>/dev/null)
-if ! "${TOYBOX}" mv -x "${PROBE}/a" "${PROBE}/b" 2>/dev/null; then
-	rm -rf "${PROBE}"
-	die "RENAME_EXCHANGE unsupported (toybox mv -x failed on a probe)"
-fi
-if [ "$(stat -c '%i' "${PROBE}/b" 2>/dev/null)" != "${PROBE_INO}" ]; then
-	rm -rf "${PROBE}"
-	die "RENAME_EXCHANGE unsupported (probe did not swap inodes)"
-fi
-rm -rf "${PROBE}"
-
-# Pick a donor: same filesystem, empty, not a mountpoint, not the target,
-# not the target's parent or child, inode below the threshold and below the
-# current one. Anything under /data that a boot stage or an OEM service is
-# likely to own is refused outright.
-DONOR=""
+# Pick a donor: same filesystem, empty, not the target or its parent/child,
+# inode below the threshold and below the current one. Anything a boot stage
+# or an OEM service is likely to own is refused outright.
+DONOR=""; BEST_INO=""
 for dir in /data/*/; do
 	dir="${dir%/}"
 	[ -d "${dir}" ] || continue
@@ -75,13 +58,15 @@ for dir in /data/*/; do
 	[ "${dir}" = "${TARGET}" ] && continue
 	case "${dir}" in "${TARGET}"/*) continue ;; esac
 	case "${TARGET}" in "${dir}"/*) continue ;; esac
-	mountpoint -q "${dir}" 2>/dev/null && continue
 	case "${dir}" in
 		/data/adb|/data/app|/data/data|/data/system|/data/misc|/data/vendor|/data/tombstones|/data/anr|/data/dalvik-cache|/data/media|/data/local|/data/drm|/data/keystore|/data/backup|/data/bootchart|/data/cache|/data/ota|/data/ota_package|/data/resource-cache|/data/ss|/data/user|/data/user_de|/data/property|/data/nfc|/data/rollback|/data/rollback-observer|/data/server_configurable_flags|/data/apex|/data/preloads|/data/toolbox)
 			continue ;;
 	esac
 	_dev=$(stat -c '%d' "${dir}" 2>/dev/null) || continue
 	[ "${_dev}" = "${TARGET_DEV}" ] || continue
+	# A mountpoint has a different device from its own parent.
+	_pdev=$(stat -c '%d' "$(dirname "${dir}")" 2>/dev/null)
+	[ "${_dev}" = "${_pdev}" ] || continue
 	_ino=$(stat -c '%i' "${dir}" 2>/dev/null) || continue
 	case "${_ino}" in ''|*[!0-9]*) continue ;; esac
 	[ "${_ino}" -le "${MAX_INODE}" ] || continue
@@ -106,48 +91,52 @@ log "swapping ${TARGET} (ino=${CUR_INO}) with ${DONOR} (ino=${DONOR_INO})"
 
 # Re-check the donor immediately before touching anything: the log write above
 # happens first, and a donor that gained a file since the scan would leave that
-# file under the target path after the exchange.
-if [ -n "$(ls -A "${DONOR}" 2>/dev/null)" ]; then
-	die "donor ${DONOR} is no longer empty"
-fi
+# file under the target path afterwards.
+[ -z "$(ls -A "${DONOR}" 2>/dev/null)" ] || die "donor ${DONOR} is no longer empty"
 
 # Transaction directory on the same filesystem, outside both paths.
 TX=$(mktemp -d /data/.brene_inode_swap.XXXXXX 2>/dev/null) || die "cannot create a transaction directory"
 chmod 700 "${TX}" 2>/dev/null
 
+restore_children() {
+	for back in "${TX}"/* "${TX}"/.[!.]* "${TX}"/..?*; do
+		[ -e "${back}" ] || [ -L "${back}" ] || continue
+		mv "${back}" "${TARGET}/" 2>/dev/null
+	done
+}
+
 # 1. Move the target's children aside. They follow the inode, so they have to
-#    be out of the way before the exchange or they would end up under the
-#    donor's path.
+#    be out of the way before the swap or they would end up under the donor.
 for entry in "${TARGET}"/* "${TARGET}"/.[!.]* "${TARGET}"/..?*; do
 	[ -e "${entry}" ] || [ -L "${entry}" ] || continue
-	if mv "${entry}" "${TX}/" 2>/dev/null; then
-		:
-	else
-		# Put back whatever already moved, then give up.
-		for back in "${TX}"/* "${TX}"/.[!.]* "${TX}"/..?*; do
-			[ -e "${back}" ] || [ -L "${back}" ] || continue
-			mv "${back}" "${TARGET}/" 2>/dev/null
-		done
+	if ! mv "${entry}" "${TX}/" 2>/dev/null; then
+		restore_children
 		rm -rf "${TX}" 2>/dev/null
 		die "could not move ${entry} aside"
 	fi
 done
 
-# 2. Exchange the two now-empty directory inodes. This is the atomic step.
-if ! "${TOYBOX}" mv -x "${TARGET}" "${DONOR}" 2>/dev/null; then
-	for back in "${TX}"/* "${TX}"/.[!.]* "${TX}"/..?*; do
-		[ -e "${back}" ] || [ -L "${back}" ] || continue
-		mv "${back}" "${TARGET}/" 2>/dev/null
-	done
-	rm -rf "${TX}" 2>/dev/null
-	die "RENAME_EXCHANGE failed"
+# 2. Three renames, because toybox mv has no -x (RENAME_EXCHANGE) here.
+SPARE="${TARGET}.brene_swap"
+rmdir "${SPARE}" 2>/dev/null
+if ! mv "${TARGET}" "${SPARE}" 2>/dev/null; then
+	restore_children; rm -rf "${TX}" 2>/dev/null
+	die "rename step 1 failed (${TARGET} -> ${SPARE})"
+fi
+if ! mv "${DONOR}" "${TARGET}" 2>/dev/null; then
+	mv "${SPARE}" "${TARGET}" 2>/dev/null
+	restore_children; rm -rf "${TX}" 2>/dev/null
+	die "rename step 2 failed (${DONOR} -> ${TARGET}), rolled back"
+fi
+if ! mv "${SPARE}" "${DONOR}" 2>/dev/null; then
+	mv "${TARGET}" "${DONOR}" 2>/dev/null
+	mv "${SPARE}" "${TARGET}" 2>/dev/null
+	restore_children; rm -rf "${TX}" 2>/dev/null
+	die "rename step 3 failed (${SPARE} -> ${DONOR}), rolled back"
 fi
 
 # 3. Put the children back. The target now carries the donor's inode.
-for back in "${TX}"/* "${TX}"/.[!.]* "${TX}"/..?*; do
-	[ -e "${back}" ] || [ -L "${back}" ] || continue
-	mv "${back}" "${TARGET}/" 2>/dev/null || log "WARN: could not restore ${back}"
-done
+restore_children
 rmdir "${TX}" 2>/dev/null || rm -rf "${TX}" 2>/dev/null
 
 # 4. Both directories now carry the other's metadata: restore each side.
