@@ -130,53 +130,26 @@ if [[ -e "${PERSISTENT_DIR}/custom_sus_kstat.txt" ]] && grep -qEv '^[[:space:]]*
         done < "${PERSISTENT_DIR}/custom_sus_kstat.txt"
 fi
 
-# Re-register the same entry from init's mount namespace.
+# Renumber /data/local/tmp by exchanging it with an empty directory.
 #
-# Every registration from this script returns rc=0 and none of them take
-# effect, while the identical command from an interactive shell works and the
-# entry then persists. The difference is not the command, the arguments, the
-# domain or the timing - it is that this script's backgrounded subshell keeps
-# the mount namespace service.sh had at late_start service, captured before
-# KernelSU finished applying mounts. A susfs kstat entry records the target's
-# device number as resolved in the caller's namespace, so entries registered
-# from here can never match what apps see.
+# susfs add_sus_kstat_statically is accepted (rc=0) from this script and never
+# applied on this ROM, while the identical call from an interactive root shell
+# works - measured across namespace, SELinux domain, device number, inode and
+# timing. A physical RENAME_EXCHANGE goes through no kernel interface at all,
+# so the caller's context does not matter.
 #
-# The module's own comment block documents exactly this for sus_map and
-# prescribes nsenter. Log the device number we see so the next boot proves it.
-if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -d /data/local/tmp ] && [ ! -L /data/local/tmp ]; then
+# Runs late and only when the inode is actually above the threshold, so it is a
+# no-op on every boot after the first successful swap.
+if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -f "${MODDIR}/tmp_inode_swap.sh" ]; then
 	(
-		_kdev=$(stat -c '%d' /data/local/tmp 2>/dev/null)
-		[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] service.sh sees dev=${_kdev} ino=$(stat -c '%i' /data/local/tmp 2>/dev/null)"
 		i=0
 		while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ] && [ "$i" -lt 150 ]; do
 			sleep 2
 			i=$((i + 1))
 		done
 		[ "$i" -lt 150 ] || exit 0
-		sleep 10
-		_kargs="add_sus_kstat_statically /data/local/tmp 100 default default 4096 default default default default default default 8 4096"
-		if command -v nsenter >/dev/null 2>&1; then
-			_how=nsenter
-			_kout=$(nsenter -t 1 -m -- ${SUSFS_BIN} ${_kargs} 2>&1); _krc=$?
-		elif command -v busybox >/dev/null 2>&1 && busybox nsenter -t 1 -m true >/dev/null 2>&1; then
-			_how=busybox-nsenter
-			_kout=$(busybox nsenter -t 1 -m ${SUSFS_BIN} ${_kargs} 2>&1); _krc=$?
-		else
-			_how=direct
-			_kout=$(${SUSFS_BIN} ${_kargs} 2>&1); _krc=$?
-		fi
-		case "${_kout}" in
-			*[Ee]xist*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] via ${_how}: already present (rc=${_krc})" ;;
-			"")
-				if [ "${_krc}" -eq 0 ]; then
-					[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] via ${_how}: OK rc=0"
-				else
-					[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] via ${_how}: FAILED rc=${_krc} (no message)"
-				fi
-				;;
-			*) [[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_kstat:/data/local/tmp] via ${_how}: FAILED rc=${_krc}: ${_kout}" ;;
-		esac
-		unset _kout _krc _kdev _how _kargs
+		sleep 30
+		sh "${MODDIR}/tmp_inode_swap.sh" /data/local/tmp 10000
 	) >/dev/null 2>&1 &
 fi
 
