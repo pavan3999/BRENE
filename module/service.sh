@@ -130,28 +130,15 @@ if [[ -e "${PERSISTENT_DIR}/custom_sus_kstat.txt" ]] && grep -qEv '^[[:space:]]*
         done < "${PERSISTENT_DIR}/custom_sus_kstat.txt"
 fi
 
-# Renumber /data/local/tmp by exchanging it with an empty directory.
+# /data/local/tmp inode: intentionally not touched.
 #
-# susfs add_sus_kstat_statically is accepted (rc=0) from this script and never
-# applied on this ROM, while the identical call from an interactive root shell
-# works - measured across namespace, SELinux domain, device number, inode and
-# timing. A physical RENAME_EXCHANGE goes through no kernel interface at all,
-# so the caller's context does not matter.
+# tmp_inode_swap.sh is kept in the module for filesystems that allocate inodes
+# from 1 (ext4), where renumbering actually helps. It is not run automatically:
+# on f2fs the lowest directory inode is ~183000, so the result can never get
+# under a 10000 threshold, and an automated run risks a half-completed swap for
+# no gain. Run it by hand if you ever need it on another device:
 #
-# Runs late and only when the inode is actually above the threshold, so it is a
-# no-op on every boot after the first successful swap.
-if [[ "${config_fix_data_local_tmp_inconsistencies}" == "1" ]] && [ -f "${MODDIR}/tmp_inode_swap.sh" ]; then
-	(
-		i=0
-		while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ] && [ "$i" -lt 150 ]; do
-			sleep 2
-			i=$((i + 1))
-		done
-		[ "$i" -lt 150 ] || exit 0
-		sleep 30
-		sh "${MODDIR}/tmp_inode_swap.sh" /data/local/tmp 10000
-	) >/dev/null 2>&1 &
-fi
+#   sh ${MODDIR}/tmp_inode_swap.sh /data/local/tmp <max_inode>
 
 # The manager does not run boot-completed.sh on every ROM/boot, so apply the
 # getpriority uid filter here too: wait for boot to complete, then let

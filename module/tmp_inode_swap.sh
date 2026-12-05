@@ -123,6 +123,13 @@ if ! mv "${TARGET}" "${SPARE}" 2>/dev/null; then
 	restore_children; rm -rf "${TX}" 2>/dev/null
 	die "rename step 1 failed (${TARGET} -> ${SPARE})"
 fi
+# If the target path still exists here, something recreated it and the next mv
+# would move the donor inside it instead of replacing it.
+if [ -e "${TARGET}" ]; then
+	mv "${SPARE}" "${TARGET}" 2>/dev/null
+	restore_children; rm -rf "${TX}" 2>/dev/null
+	die "${TARGET} reappeared after being moved aside, rolled back"
+fi
 if ! mv "${DONOR}" "${TARGET}" 2>/dev/null; then
 	mv "${SPARE}" "${TARGET}" 2>/dev/null
 	restore_children; rm -rf "${TX}" 2>/dev/null
