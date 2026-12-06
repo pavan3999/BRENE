@@ -857,6 +857,17 @@ if [[ "${config_hide_oem_unlocking_toggle}" == "1" ]]; then
     if_prop_exits_resetprop_n "ro.oem_unlock_supported" "0"
 fi
 
+
+# Hide Vector Injection (Xposed Framework)
+if [[ "${config_hide_vector_injection}" == "1" ]]; then
+	for i in /data/adb/modules/zygisk_vector/zygisk/*; do
+		[ -e "${i}" ] || continue
+
+		brene_sus_map "${i}"
+	done
+fi
+
+update_config_date
 resetprop -c --force 2>/dev/null || true
 
 if [[ "${config_brene_logs}" == "1" ]]; then
