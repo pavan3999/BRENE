@@ -869,6 +869,7 @@ fi
 
 update_config_date
 resetprop -c --force 2>/dev/null || true
+update_module_description "Active ✅"
 
 if [[ "${config_brene_logs}" == "1" ]]; then
 	echo "✅ post-boot.sh" >> "${PERSISTENT_DIR}/log.txt"

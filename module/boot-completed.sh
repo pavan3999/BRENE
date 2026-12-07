@@ -115,24 +115,6 @@ if [ -e "${PERSISTENT_DIR}/config.sh" ]; then
   done < "${PERSISTENT_DIR}/config.sh"
 fi
 
-# Update Description
-# Fail-loud like customize.sh: only v2* counts as healthy; missing/mismatch -> honest ❌ (no exit, boot never blocked)
-# Both branches carry the same detail level (kernel + susfs ver/variant + features); empty probes fall back to missing/unknown.
-susfs_ver=$(${SUSFS_BIN} show version 2>/dev/null || true)
-susfs_variant=$(${SUSFS_BIN} show variant 2>/dev/null || true)
-susfs_features_number=$(${SUSFS_BIN} show enabled_features 2>/dev/null | wc -l)
-susfs_total_features=10
-kernel_version=$(cat /proc/version 2>/dev/null | awk '{print $3}' | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+')
-kernel_version=${kernel_version:-unknown}
-susfs_ver=${susfs_ver:-missing}
-susfs_variant=${susfs_variant:-unknown}
-description="A SuSFS/KernelSU module for SuSFS patched kernels"
-if [[ "${susfs_ver}" == "v2"* ]]; then
-	${KSU_BIN} module config set override.description "[Module Status: ✅ | Kernel: ${kernel_version} | SuSFS Patches: ✅ ${susfs_ver} (${susfs_variant}) | SuSFS Features: ${susfs_features_number}/${susfs_total_features}] ${description}" 2>/dev/null || true
-else
-	${KSU_BIN} module config set override.description "[Module Status: ❌ | Kernel: ${kernel_version} | SuSFS Patches: ❌ ${susfs_ver} (${susfs_variant}) | SuSFS Features: ${susfs_features_number}/${susfs_total_features}] ${description}" 2>/dev/null || true
-fi
-
 # SU Compat (fail-safe: ksud absence/rejection never blocks boot)
 if [[ "${config_su_compat}" == "1" ]]; then
 	${KSU_BIN} feature set su_compat 1 2>/dev/null || true
@@ -172,6 +154,8 @@ fi
 if [[ "${config_shrink_buffer_size}" == "1" ]]; then
     command -v logcat >/dev/null 2>&1 && logcat -G 64K 2>/dev/null || true
 fi
+
+update_module_description "Waiting for post-boot stage ⏱️"
 
 # Run post-boot stage
 sh "${MODDIR}/post-boot.sh" &

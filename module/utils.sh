@@ -380,6 +380,27 @@ brene_spoof_vendor_security_patch_props() {
     fi
 }
 
+update_module_description() {
+	# Fail-loud like customize.sh: only v2* counts as healthy. A missing or
+	# mismatched probe reports an honest ❌ instead of claiming Active, and
+	# ksud rejection never blocks the boot stage.
+	local status="$1"
+	local susfs_ver susfs_variant susfs_features_number kernel_version description
+	susfs_ver=$(${SUSFS_BIN} show version 2>/dev/null || true)
+	susfs_variant=$(${SUSFS_BIN} show variant 2>/dev/null || true)
+	susfs_features_number=$(${SUSFS_BIN} show enabled_features 2>/dev/null | wc -l)
+	kernel_version=$(cat /proc/version 2>/dev/null | awk '{print $3}' | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+')
+	kernel_version=${kernel_version:-unknown}
+	susfs_ver=${susfs_ver:-missing}
+	susfs_variant=${susfs_variant:-unknown}
+	description="A SuSFS/KernelSU module for SuSFS patched kernels"
+	case "${susfs_ver}" in
+		v2*) ;;
+		*) status="❌ Not Working" ;;
+	esac
+	${KSU_BIN} module config set override.description "[Module Status: ${status} | Kernel: ${kernel_version} | SuSFS Patches: ${susfs_ver} (${susfs_variant}) | SuSFS Features: ${susfs_features_number}/10] ${description}" 2>/dev/null || true
+}
+
 brene_sus_path() {
 	local _rc
 	${SUSFS_BIN} add_sus_path "$1"; _rc=$?
