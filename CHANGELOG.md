@@ -1,3 +1,11 @@
+## v0.0.77-custom.17 - 2026-12-14
+
+### Synced from upstream BRENE
+- (manual rebuild, no new upstream commits)
+
+### Local customizations
+- Not compared this run (built without an upstream sync).
+
 ## v0.0.77-custom.16 - 2026-12-05
 
 ### Synced from upstream BRENE
