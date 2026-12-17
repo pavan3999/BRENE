@@ -457,6 +457,9 @@ exec(`cat ${PERSISTENT_DIR}/config.sh`).then((result) => {
 	document.getElementById('custom_uname_release').value = configValues['config_custom_uname_kernel_release'] ?? ''
 	document.getElementById('custom_uname_version').value = configValues['config_custom_uname_kernel_version'] ?? ''
 
+	// Verified Boot Hash
+	document.getElementById('vbh_text_field').value = configValues['config_spoof_verified_boot_hash']
+
 	// toggle
 	configs.forEach((config) => {
 		const configId = `config_${config.id}`
@@ -742,6 +745,44 @@ if (resetDialog && resetButton) {
 	document.getElementById(`button_custom_uname_apply`).onclick = () => {
 		updateUname(unameRelease.value, unameVersion.value)
 	}
+})()
+
+// Verified Boot Hash
+;(async () => {
+	const button = document.getElementById('vbh_button')
+	const textField = document.getElementById('vbh_text_field')
+
+	button.addEventListener('click', () => {
+		const value = textField.value.trim()
+		// A verified boot hash is a 64-character SHA-256 hex digest. The value is
+		// written to config.sh and interpolated into a shell command, so anything
+		// that is not hex is refused rather than passed through.
+		if (value !== '' && !/^[0-9a-fA-F]{64}$/.test(value)) {
+			toast('Expected a 64-character hex digest (leave empty to disable)')
+			return
+		}
+		updateConfig2('config_spoof_verified_boot_hash', value)
+
+		if (value === '') {
+			toast('Cleared - applies on next boot')
+			return
+		}
+		exec(`resetprop -n ro.boot.vbmeta.digest ${value}`).then((result) => {
+			if (result.errno === 0) {
+				toast('Reboot not required')
+			} else {
+				toast('Failed to update prop')
+			}
+		})
+	})
+
+	// textField.addEventListener('focus', () => {
+	// 	setTimeout(() => {
+	// 		window.scrollTo({
+	// 			top: Math.max(document.body.scrollHeight, document.documentElement.scrollHeight),
+	// 		})
+	// 	}, 500)
+	// })
 })()
 
 //

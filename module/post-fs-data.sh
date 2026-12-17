@@ -353,6 +353,11 @@ elif [[ "${config_enable_log}" == "0" ]]; then
 	${SUSFS_BIN} enable_log 0 2>/dev/null || true
 fi
 
+# Spoof Android Verified Boot Hash Property
+if [[ "${config_spoof_verified_boot_hash}" != '' ]]; then
+	resetprop_n "ro.boot.vbmeta.digest" "${config_spoof_verified_boot_hash}"
+fi
+
 #### Fully sync all build-related props (fingerprint + sub-fields) across all partitions ####
 ## Fully device-agnostic + fail-safe: never blocks boot even if resetprop errors ##
 ## Skipped during hot install (live session) — live resetprop of build fingerprint fields
