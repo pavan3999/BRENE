@@ -1,3 +1,11 @@
+## v0.0.78-custom.2 - 2026-12-17
+
+### Synced from upstream BRENE
+- (manual rebuild, no new upstream commits)
+
+### Local customizations
+- (summary unavailable: Cloudflare credentials not configured)
+
 ## v0.0.78-custom.1 - 2026-12-14
 
 ### Synced from upstream BRENE
