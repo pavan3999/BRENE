@@ -459,6 +459,15 @@
 
 					<div class="card-row">
 						<div class="card-row__body">
+							<span class="card-row__title">Hide ADB socket</span>
+							<span class="card-row__sub">Hide /dev/socket/adbd from apps</span>
+						</div>
+						<md-switch icons id="hide_adb_socket"></md-switch>
+						<md-ripple></md-ripple>
+					</div>
+
+					<div class="card-row">
+						<div class="card-row__body">
 							<span class="card-row__title">Hide third party apps</span>
 							<span class="card-row__sub">Hide them using set_priority_uid_filter, HMA-OSS is needed for userspace side</span>
 						</div>
@@ -1000,6 +1009,14 @@
 			<section class="tab-panel" data-panel="advanced">
 	<p class="section-label">Maintenance</p>
 	<div class="card-group">
+		<div class="card-row">
+			<div class="card-row__body">
+				<span class="card-row__title">BreZygisk Unmount</span>
+				<span class="card-row__sub">Toggles /data/adb/brezygisk/unmount</span>
+			</div>
+			<md-switch icons id="brezygisk_unmount"></md-switch>
+			<md-ripple></md-ripple>
+		</div>
 		<div class="card-row">
 			<div class="card-row__body">
 				<span class="card-row__title">BRENE logs</span>

@@ -70,6 +70,7 @@ const configs = [
 	{ id: 'hide_framework_res_apk' },
 	{ id: 'spoof_libstagefright' },
 	{ id: 'hide_ksu_directories' },
+	{ id: 'hide_adb_socket' },
 	{ id: 'hide_third_party_apps' },
 	{ id: 'hide_all_apps_with_uid_10000_and_above' },
 	{ id: 'enable_avc_log_spoofing' },
@@ -501,6 +502,23 @@ exec(`cat ${PERSISTENT_DIR}/config.sh`).then((result) => {
 
 	document.querySelectorAll('md-switch').forEach((el) => { el.disabled = false })
 }).catch(() => { document.querySelectorAll('md-switch').forEach((el) => { el.disabled = false }) })
+
+// BreZygisk Unmount
+;(async () => {
+	const toggle = document.getElementById('brezygisk_unmount')
+	if (!toggle) return
+
+	exec('[[ -f /data/adb/brezygisk/unmount ]]').then((result) => {
+		toggle.selected = result.errno === 0
+	})
+
+	toggle.addEventListener('click', () => {
+		const enabled = toggle.selected
+		exec(`${enabled ? 'rm -f' : 'touch'} "/data/adb/brezygisk/unmount"`).then((result) => {
+			toast(result.errno === 0 ? 'Success, reboot to apply' : result.stderr)
+		})
+	})
+})()
 
 // Manual Kernel Umount
 ;(async () => {
