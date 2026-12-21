@@ -1,8 +1,6 @@
 import { exec, toast } from './assets/kernelsu.js'
 import './assets/mwc.js'
 
-document.querySelector('div.preload-hidden').classList.remove('preload-hidden')
-
 const MODDIR = '/data/adb/modules/brene'
 const PERSISTENT_DIR = '/data/adb/brene'
 // Spoofed props live in RAM and are written at boot, so turning a spoof off cannot

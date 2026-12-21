@@ -68,10 +68,6 @@ md-switch {
 	box-sizing: border-box;
 }
 
-.preload-hidden {
-	display: none;
-}
-
 a {
 	color: inherit;
 }
