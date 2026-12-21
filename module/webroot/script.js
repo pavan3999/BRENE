@@ -69,6 +69,7 @@ const configs = [
 	{ id: 'spoof_libstagefright' },
 	{ id: 'hide_ksu_directories' },
 	{ id: 'hide_adb_socket' },
+	{ id: 'expose_sus_paths_to_root_allowed_apps' },
 	{ id: 'hide_third_party_apps' },
 	{ id: 'hide_all_apps_with_uid_10000_and_above' },
 	{ id: 'enable_avc_log_spoofing' },

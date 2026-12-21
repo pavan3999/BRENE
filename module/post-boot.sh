@@ -867,6 +867,40 @@ if [[ "${config_hide_vector_injection}" == "1" ]]; then
 	done
 fi
 
+# Expose sus paths to root allowed apps
+#
+# Apps that hold root still need to see the sus paths, or their own file access
+# breaks. The allowlist is a KernelSU internal and the custom filter file is
+# optional, so both are checked: a missing one would otherwise leave the filter
+# set to a bare comma, which clears it rather than adding to it.
+if [[ "${config_expose_sus_paths_to_root_allowed_apps}" == "1" && -f /data/adb/ksu/.allowlist ]]; then
+	previous_line=""
+	package_names=""
+	for line in $(strings /data/adb/ksu/.allowlist 2>/dev/null); do
+		if [[ "${line}" == "u:r:ksu:s0" && "${previous_line}" != "u:r:ksu:s0" ]]; then
+			if [[ -z "${package_names}" ]]; then
+				package_names="${previous_line}"
+			else
+				package_names="${package_names},${previous_line}"
+			fi
+		fi
+		previous_line="${line}"
+	done
+
+	if [[ -n "${package_names}" ]]; then
+		_custom_uid_filter=""
+		[[ -f "${PERSISTENT_DIR}/custom_sus_path_uid_filter.txt" ]] && _custom_uid_filter="$(head -n 1 "${PERSISTENT_DIR}/custom_sus_path_uid_filter.txt" 2>/dev/null)"
+		if [[ -n "${_custom_uid_filter}" ]]; then
+			${SUSFS_BIN} set_sus_path_uid_filter "${package_names},${_custom_uid_filter}" || true
+		else
+			${SUSFS_BIN} set_sus_path_uid_filter "${package_names}" || true
+		fi
+		[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_path_uid_filter]: exposed to root-allowed apps: ${package_names}"
+		unset _custom_uid_filter
+	fi
+	unset previous_line package_names
+fi
+
 update_config_date
 resetprop -c --force 2>/dev/null || true
 update_module_description "Active ✅"

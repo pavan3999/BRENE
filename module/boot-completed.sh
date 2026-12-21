@@ -70,6 +70,7 @@ if [ -e "${PERSISTENT_DIR}/config.sh" ]; then
       config_fix_data_local_tmp_inconsistencies) config_fix_data_local_tmp_inconsistencies="$v" ;;
       config_hide_addon_d) config_hide_addon_d="$v" ;;
       config_hide_adb_socket) config_hide_adb_socket="$v" ;;
+      config_expose_sus_paths_to_root_allowed_apps) config_expose_sus_paths_to_root_allowed_apps="$v" ;;
       config_hide_custom_recovery) config_hide_custom_recovery="$v" ;;
       config_hide_custom_rom_paths) config_hide_custom_rom_paths="$v" ;;
       config_hide_custom_rom_paths_2) config_hide_custom_rom_paths_2="$v" ;;

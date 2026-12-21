@@ -56,6 +56,7 @@ config_show_refresh_rate=0
 config_disable_child_process_restrictions=1
 config_hide_oem_unlocking_toggle=1
 config_hide_vector_injection=1
+config_expose_sus_paths_to_root_allowed_apps=1
 config_hide_custom_rom_paths_2=0
 
 # Per-property overrides for the device identity (empty = keep the real value).
