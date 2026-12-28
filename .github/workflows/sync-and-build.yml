@@ -33,17 +33,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Verify susfs binary hash
-        run: |
-          # pinned known-good susfs hash
-          PINNED_SUSFS_SHA256="9ee2c20931d21fdecc656d4cc376e36333900169ed94565bb16c05892ccec945"
-          sha256sum module/tools/susfs* 2>/dev/null | tee /tmp/susfs.sha256 || exit 1
-          [ -s module/tools/susfs ] || exit 1
-          ACTUAL_SUSFS_SHA256="$(sha256sum module/tools/susfs | awk '{print $1}')"
-          if [ "${ACTUAL_SUSFS_SHA256}" != "${PINNED_SUSFS_SHA256}" ]; then
-            echo "::error::susfs hash mismatch: expected ${PINNED_SUSFS_SHA256}, got ${ACTUAL_SUSFS_SHA256}" >&2; exit 1
-          fi
-
       - name: Configure git identity
         run: |
           git config user.name "github-actions[bot]"
@@ -128,6 +117,21 @@ jobs:
             echo ""
             echo "Build and release were skipped."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify susfs binary hash (after upstream merge)
+        run: |
+          # Run after the merge: upstream can replace module/tools/susfs, and
+          # verifying before the merge would only check the old binary.
+          PINNED_SUSFS_SHA256="9ee2c20931d21fdecc656d4cc376e36333900169ed94565bb16c05892ccec945"
+          sha256sum module/tools/susfs* 2>/dev/null | tee /tmp/susfs.sha256 || exit 1
+          [ -s module/tools/susfs ] || exit 1
+          ACTUAL_SUSFS_SHA256="$(sha256sum module/tools/susfs | awk '{print $1}')"
+          if [ "${ACTUAL_SUSFS_SHA256}" != "${PINNED_SUSFS_SHA256}" ]; then
+            echo "::error::susfs hash mismatch: expected ${PINNED_SUSFS_SHA256}, got ${ACTUAL_SUSFS_SHA256}" >&2; exit 1
+          fi
+          if ! grep -q "${PINNED_SUSFS_SHA256}" module/customize.sh; then
+            echo "::error::customize.sh pin does not match ${PINNED_SUSFS_SHA256}" >&2; exit 1
+          fi
 
       - name: Check for new upstream commits
         if: inputs.sync == true && steps.merge.outputs.conflict == 'false'
@@ -273,7 +277,7 @@ jobs:
               }' | curl -sS --fail --proto '=https' --tlsv1.2 --retry 2 --max-time 60 "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/ai/run/@cf/meta/llama-3.1-8b-instruct" \
                 -H "Authorization: Bearer ${CF_API_TOKEN}" \
                 -H "Content-Type: application/json" \
-                --data-binary @-)
+                --data-binary @- || true)
 
             echo "$RESPONSE" > /tmp/cf_raw_response.json
             echo "$RESPONSE" | jq -re '.result.response // empty' > /tmp/ai_summary.md || true

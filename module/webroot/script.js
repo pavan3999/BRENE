@@ -887,6 +887,7 @@ if (resetDialog && resetButton) {
 	}
 
 	// normal: bare path, fullclone: fullclone:/path, static: 13-field TAB.
+	let preservedKstatLines = []
 	function serializeKstatEntries() {
 		const entries = kstatContainer.querySelectorAll('.kstat-entry')
 		const outLines = []
@@ -911,14 +912,17 @@ if (resetDialog && resetButton) {
 			})
 			outLines.push(values.join('\t'))
 		})
-		return outLines.join('\n')
+		return outLines.concat(preservedKstatLines).join('\n')
 	}
 
 	function loadKstatEntries(text) {
 		kstatContainer.innerHTML = ''
-		const rawLines = (text || '').split('\n').map((l) => l.replace(/\r$/, '').trim()).filter((l) => l && !l.startsWith('#'))
+		preservedKstatLines = []
 		let skipped = 0
-		rawLines.forEach((line) => {
+		;(text || '').split('\n').forEach((raw) => {
+			const line = raw.replace(/\r$/, '').trim()
+			if (!line) return
+			if (line.startsWith('#')) { preservedKstatLines.push(line); return }
 			// fullclone:/path = fullclone (boot-time full snapshot).
 			// 1-field line (no TAB) = normal (boot-time snapshot, bare path).
 			// 13-field TAB line = static (add_sus_kstat_statically).
