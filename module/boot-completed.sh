@@ -70,11 +70,9 @@ if [ -e "${PERSISTENT_DIR}/config.sh" ]; then
       config_fix_data_local_tmp_inconsistencies) config_fix_data_local_tmp_inconsistencies="$v" ;;
       config_hide_addon_d) config_hide_addon_d="$v" ;;
       config_hide_adb_socket) config_hide_adb_socket="$v" ;;
-      config_expose_sus_paths_to_root_allowed_apps) config_expose_sus_paths_to_root_allowed_apps="$v" ;;
       config_hide_custom_recovery) config_hide_custom_recovery="$v" ;;
       config_hide_custom_rom_paths) config_hide_custom_rom_paths="$v" ;;
       config_hide_custom_rom_paths_2) config_hide_custom_rom_paths_2="$v" ;;
-      config_hide_framework_res_apk) config_hide_framework_res_apk="$v" ;;
       config_hide_gapps) config_hide_gapps="$v" ;;
       config_hide_oem_unlocking_toggle) config_hide_oem_unlocking_toggle="$v" ;;
       config_hide_vector_injection) config_hide_vector_injection="$v" ;;
@@ -85,7 +83,6 @@ if [ -e "${PERSISTENT_DIR}/config.sh" ]; then
       config_hide_lineage_strings) config_hide_lineage_strings="$v" ;;
       config_hide_sus_mnts_for_non_su_procs) config_hide_sus_mnts_for_non_su_procs="$v" ;;
       config_hide_suspicious_pty) config_hide_suspicious_pty="$v" ;;
-      config_kernel_umount) config_kernel_umount="$v" ;;
       config_paths_hiding__data_local_tmp) config_paths_hiding__data_local_tmp="$v" ;;
       config_paths_hiding__non_standard_sdcard) config_paths_hiding__non_standard_sdcard="$v" ;;
       config_paths_hiding__non_standard_sdcard_android) config_paths_hiding__non_standard_sdcard_android="$v" ;;
@@ -125,12 +122,6 @@ elif [[ "${config_su_compat}" == "0" ]]; then
 	${KSU_BIN} feature set su_compat 0 2>/dev/null || true
 fi
 
-# Kernel Umount
-if [[ "${config_kernel_umount}" == "1" ]]; then
-	${KSU_BIN} feature set kernel_umount 1 2>/dev/null || true
-elif [[ "${config_kernel_umount}" == "0" ]]; then
-	${KSU_BIN} feature set kernel_umount 0 2>/dev/null || true
-fi
 
 # Hide SELinux modification
 if [[ "${config_selinux_hide}" == "1" ]]; then

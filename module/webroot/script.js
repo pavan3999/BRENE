@@ -20,10 +20,6 @@ const configs = [
 		action: (enabled) => setFeature(`ksud feature set su_compat ${enabled ? 1 : 0} && ksud feature save`),
 	},
 	{
-		id: 'kernel_umount',
-		action: (enabled) => setFeature(`ksud feature set kernel_umount ${enabled ? 1 : 0} && ksud feature save`),
-	},
-	{
 		id: 'selinux_hide',
 		action: (enabled) => setFeature(`ksud feature set selinux_hide ${enabled ? 1 : 0} && ksud feature save`),
 	},
@@ -65,11 +61,9 @@ const configs = [
 	{ id: 'hide_custom_rom_paths' },
 	{ id: 'hide_custom_rom_paths_2' },
 	{ id: 'custom_spoof_uname' },
-	{ id: 'hide_framework_res_apk' },
 	{ id: 'spoof_libstagefright' },
 	{ id: 'hide_ksu_directories' },
 	{ id: 'hide_adb_socket' },
-	{ id: 'expose_sus_paths_to_root_allowed_apps' },
 	{ id: 'hide_third_party_apps' },
 	{ id: 'hide_all_apps_with_uid_10000_and_above' },
 	{ id: 'enable_avc_log_spoofing' },
@@ -519,52 +513,6 @@ exec(`cat ${PERSISTENT_DIR}/config.sh`).then((result) => {
 	})
 })()
 
-// Manual Kernel Umount
-;(async () => {
-	const mountField = document.getElementById('custom_kernel_umount_text_field')
-	const applyButton = document.getElementById('kernel_umount_apply_button')
-	applyButton.disabled = true
-	let truncated = false
-
-	// Load all content
-	exec(`cat ${PERSISTENT_DIR}/custom_kernel_umount.txt`).then((result) => {
-		const MAX = 65536; let out = result.stdout || ''; if (out.length > MAX) { truncated = true; out = out.slice(-MAX) + '\n…(truncated)' }
-		mountField.value = result.errno === 0 ? `${out}` : ''
-	}).finally(() => { applyButton.disabled = false })
-
-	applyButton.onclick = () => {
-		if (truncated) { toast('File too large, not saved'); return }
-		let file = 'custom_kernel_umount.txt'
-		let content = mountField.value
-		const MAX = 65536
-		if (content.length > MAX) { toast('File too large, not saved'); return }
-		const badPath = findInvalidSusPath(content)
-		if (badPath !== null) { toast('Invalid path: '+String(badPath).slice(0,80)); return }
-
-		if (file) {
-			if (content === '') {
-				exec(`printf '' > ${PERSISTENT_DIR}/${file}`).then((result) => {
-					toast(result.errno === 0 ? 'Success' : String(result.stderr||'').replace(/[\x00-\x1F\x7F]/g,' ').slice(0,200))
-				})
-			} else {
-				const eofRand = window.crypto && window.crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 4294967295)
-				const eof = 'EOF_' + Date.now().toString(36) + Math.floor(eofRand / 1000).toString(36)
-				if (content.split('\n').some((line) => line === eof)) {
-					toast('Refusing to write: content contains delimiter')
-					return
-				}
-				exec(`
-cat <<'${eof}' > ${PERSISTENT_DIR}/${file}
-${content}
-${eof}
-				`).then((result) => {
-					toast(result.errno === 0 ? 'Success' : String(result.stderr||'').replace(/[\x00-\x1F\x7F]/g,' ').slice(0,200))
-				})
-			}
-		}
-	}
-})()
-
 // Plain text list fields: exceptions + remove-sus-dir package list
 ;([
 	['data_local_tmp_exceptions_text_field', 'data_local_tmp_exceptions_apply_button', 'hide_data_local_tmp_exceptions.txt'],
@@ -805,7 +753,6 @@ if (resetDialog && resetButton) {
 //
 ;(async () => {
 	const mapField = document.getElementById('custom_sus_map_text_field')
-	const mountField = document.getElementById('custom_sus_mount_text_field')
 	const pathField = document.getElementById('custom_sus_path_text_field')
 	const loopField = document.getElementById('custom_sus_path_loop_text_field')
 	const uidFilterField = document.getElementById('custom_sus_path_uid_filter_field')
@@ -1034,7 +981,7 @@ if (resetDialog && resetButton) {
 	const applyButton = document.getElementById('unified_apply_button')
 	const tabs = document.getElementById('sus_tabs')
 	const scrollContainer = document.getElementById('horizontal_scroll_container')
-	let truncated = { map: false, mount: false, path: false, loop: false, kstat: false, redirect: false, uidfilter: false }
+	let truncated = { map: false, path: false, loop: false, kstat: false, redirect: false, uidfilter: false }
 	applyButton.disabled = true
 	let susLoadsPending = 7
 	let susLoadsDone = false
@@ -1044,10 +991,6 @@ if (resetDialog && resetButton) {
 	exec(`cat ${PERSISTENT_DIR}/custom_sus_map.txt`).then((result) => {
 		const MAX = 65536; let out = result.stdout || ''; if (out.length > MAX) { truncated.map = true; out = cutToLastFullLines(out, MAX) }
 		mapField.value = result.errno === 0 ? `${out}\n` : ''
-	}).finally(markSusLoaded)
-	exec(`cat ${PERSISTENT_DIR}/custom_sus_mount.txt`).then((result) => {
-		const MAX = 65536; let out = result.stdout || ''; if (out.length > MAX) { truncated.mount = true; out = cutToLastFullLines(out, MAX) }
-		mountField.value = result.errno === 0 ? `${out}\n` : ''
 	}).finally(markSusLoaded)
 	exec(`cat ${PERSISTENT_DIR}/custom_sus_path.txt`).then((result) => {
 		const MAX = 65536; let out = result.stdout || ''; if (out.length > MAX) { truncated.path = true; out = cutToLastFullLines(out, MAX) }
@@ -1117,21 +1060,16 @@ if (resetDialog && resetButton) {
 				truncatedKey = 'map'
 				break
 			case 1:
-				file = 'custom_sus_mount.txt'
-				content = mountField.value
-				truncatedKey = 'mount'
-				break
-			case 2:
 				file = 'custom_sus_path.txt'
 				content = pathField.value
 				truncatedKey = 'path'
 				break
-			case 3:
+			case 2:
 				file = 'custom_sus_path_loop.txt'
 				content = loopField.value
 				truncatedKey = 'loop'
 				break
-			case 4:
+			case 3:
 				file = 'custom_sus_kstat.txt'
 				truncatedKey = 'kstat'
 				try {
@@ -1141,13 +1079,13 @@ if (resetDialog && resetButton) {
 					return
 				}
 				break
-			case 5:
+			case 4:
 				file = 'custom_open_redirect.txt'
 				truncatedKey = 'redirect'
 				content = serializeOpenRedirectEntries()
 				if (content === null) return
 				break
-			case 6:
+			case 5:
 				file = 'custom_sus_path_uid_filter.txt'
 				truncatedKey = 'uidfilter'
 				content = uidFilterField.value
@@ -1159,12 +1097,12 @@ if (resetDialog && resetButton) {
 		const MAX = 65536
 		if (content.length > MAX) { toast('File too large, not saved'); return }
 
-		if (index >= 0 && index <= 3) {
+		if (index >= 0 && index <= 2) {
 			const bad = findInvalidSusPath(content)
 			if (bad !== null) { toast('Invalid path: '+String(bad).slice(0,80)); return }
 		}
 
-		if (index === 6) {
+		if (index === 5) {
 			const pkgs = [...new Set(content.split(/[\s,]+/).map((p) => p.trim()).filter(Boolean))]
 			const bad = pkgs.find((p) => !/^[A-Za-z0-9_.]+$/.test(p))
 			if (bad) { toast('Invalid package name: ' + String(bad).slice(0, 80)); return }

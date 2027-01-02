@@ -122,7 +122,7 @@ jobs:
         run: |
           # Run after the merge: upstream can replace module/tools/susfs, and
           # verifying before the merge would only check the old binary.
-          PINNED_SUSFS_SHA256="9ee2c20931d21fdecc656d4cc376e36333900169ed94565bb16c05892ccec945"
+          PINNED_SUSFS_SHA256="8311c978ef7787a64293d658d7f924883f598775790591eb414913116307d60c"
           sha256sum module/tools/susfs* 2>/dev/null | tee /tmp/susfs.sha256 || exit 1
           [ -s module/tools/susfs ] || exit 1
           ACTUAL_SUSFS_SHA256="$(sha256sum module/tools/susfs | awk '{print $1}')"

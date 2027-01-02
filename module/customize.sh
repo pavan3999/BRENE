@@ -55,7 +55,7 @@ fi
 
 chmod +x "${MODPATH}/tools/susfs" 2>/dev/null || true
 # pinned known-good susfs hash
-SUSFS_PINNED_SHA256="9ee2c20931d21fdecc656d4cc376e36333900169ed94565bb16c05892ccec945"
+SUSFS_PINNED_SHA256="8311c978ef7787a64293d658d7f924883f598775790591eb414913116307d60c"
 if command -v sha256sum >/dev/null 2>&1; then
   SUSFS_ACTUAL_SHA256="$(sha256sum "${MODPATH}/tools/susfs" 2>/dev/null | awk '{print $1}' || true)"
   if [ "${SUSFS_ACTUAL_SHA256}" != "${SUSFS_PINNED_SHA256}" ]; then
@@ -112,11 +112,9 @@ chmod 700 "${PERSISTENT_DIR}" || true
 
 files="
 custom_sus_map.txt
-custom_sus_mount.txt
 custom_sus_path.txt
 custom_sus_path_loop.txt
 custom_sus_kstat.txt
-custom_kernel_umount.txt
 custom_open_redirect.txt
 custom_sus_path_uid_filter.txt
 remove_sus_dir_sdcard_android_data_media_obb.txt

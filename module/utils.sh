@@ -488,26 +488,6 @@ brene_set_uname() {
 	fi
 	return "${_rc}"
 }
-brene_kernel_umount() {
-	local TARGET=$1
-	# Fail-safe: option-injection + boot-never-blocked. Absolute existing
-	# paths only; every external call guarded so a missing binary or a
-	# kernel rejection can never abort the boot stage.
-	case "${TARGET}" in
-		/*) ;;
-		*) [ "${config_brene_logs}" = "1" ] && brene_log "[kernel_umount] SKIPPED (not absolute path): ${TARGET}"; return 1 ;;
-	esac
-	[ -e "${TARGET}" ] || { [ "${config_brene_logs}" = "1" ] && brene_log "[kernel_umount] WARN (not found, attempting anyway): ${TARGET}"; }
-	[ -x "${KSU_BIN}" ] || { [ "${config_brene_logs}" = "1" ] && brene_log "[kernel_umount] SKIPPED (ksud missing): ${TARGET}"; return 1; }
-	"${KSU_BIN}" kernel notify-module-mounted 2>/dev/null || true
-	"${KSU_BIN}" kernel umount add -f 2 -- "${TARGET}" 2>/dev/null || true
-	return 0
-}
-
-# Backward compatibility for existing custom_sus_mount.txt users.
-brene_sus_mount() {
-	brene_kernel_umount "$1"
-}
 brene_sus_kstat_static() {
 	local TARGET=$1 STAT_OUT INO DEV NLINK SIZE BLOCKS BLKSIZE _kstat_rc
 	[ -z "${TARGET}" ] && return

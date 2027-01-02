@@ -494,15 +494,6 @@
 
 					<div class="card-row">
 						<div class="card-row__body">
-							<span class="card-row__title">Expose sus paths to root allowed apps</span>
-							<span class="card-row__sub">Apps with root keep access to sus paths</span>
-						</div>
-						<md-switch icons id="expose_sus_paths_to_root_allowed_apps"></md-switch>
-						<md-ripple></md-ripple>
-					</div>
-
-					<div class="card-row">
-						<div class="card-row__body">
 							<span class="card-row__title">Hide Vector Injection (Xposed Framework)</span>
 						</div>
 						<md-switch icons id="hide_vector_injection"></md-switch>
@@ -865,7 +856,6 @@
 					<div class="card-group sus-card">
 						<md-tabs id="sus_tabs">
 							<md-primary-tab id="tab_sus_map" aria-controls="panel_sus_map">MAP</md-primary-tab>
-							<md-primary-tab id="tab_sus_mount" aria-controls="panel_sus_mount">MOUNT</md-primary-tab>
 							<md-primary-tab id="tab_sus_path" aria-controls="panel_sus_path">PATH</md-primary-tab>
 							<md-primary-tab id="tab_sus_path_loop" aria-controls="panel_sus_path_loop">PATH LOOP</md-primary-tab>
 							<md-primary-tab id="tab_sus_kstat" aria-controls="panel_sus_kstat">KSTAT</md-primary-tab>
@@ -876,9 +866,6 @@
 						<div class="snap-container" id="horizontal_scroll_container">
 							<div class="snap-item" id="panel_sus_map">
 								<md-filled-text-field class="content" id="custom_sus_map_text_field" type="textarea" rows="12" label="SUS MAP"></md-filled-text-field>
-							</div>
-							<div class="snap-item" id="panel_sus_mount">
-								<md-filled-text-field class="content" id="custom_sus_mount_text_field" type="textarea" rows="12" label="SUS MOUNT"></md-filled-text-field>
 							</div>
 
 							<div class="snap-item" id="panel_sus_path">
@@ -1005,13 +992,6 @@
 						<md-ripple></md-ripple>
 					</div>
 
-					<div class="card-row">
-						<div class="card-row__body">
-							<span class="card-row__title">Hide framework-res.apk <span class="chip-exp">EXPERIMENTAL</span></span>
-						</div>
-						<md-switch icons id="hide_framework_res_apk"></md-switch>
-						<md-ripple></md-ripple>
-					</div>
 				</div>
 
 			</section>
@@ -1109,15 +1089,6 @@
 
 					<div class="card-row">
 						<div class="card-row__body">
-							<span class="card-row__title">Kernel umount</span>
-							<span class="card-row__sub">Kernel Umount - controls whether kernel automatically unmounts modules when not needed</span>
-						</div>
-						<md-switch icons id="kernel_umount"></md-switch>
-						<md-ripple></md-ripple>
-					</div>
-
-					<div class="card-row">
-						<div class="card-row__body">
 							<span class="card-row__title">Hide SELinux modification</span>
 							<span class="card-row__sub">SELinux Hide - sanitize /sys/fs/selinux access results for app UIDs</span>
 						</div>
@@ -1125,32 +1096,6 @@
 						<md-ripple></md-ripple>
 					</div>
 				</div>
-
-				<p class="section-label">Manual mode</p>
-				<div class="card-group">
-					<div class="card-row">
-						<div class="card-row__body">
-							<span class="card-row__title">Important Notes:</span>
-							<span class="card-row__sub">Only effective for umounted process with uid ≥ 10.000</span>
-							<span class="card-row__title">Kernel umount</span>
-							<span class="card-row__sub">One absolute path per line. Adds the mount to the umount list via the built-in KernelSU kernel umount, so it stays hidden.</span>
-							<span class="card-row__tag--code">Example:</span>
-							<span class="card-row__tag--code">/system/etc/hosts</span>
-						</div>
-						<md-ripple></md-ripple>
-					</div>
-
-					<div class="card-group sus-card">
-						<div class="snap-item">
-							<md-filled-text-field id="custom_kernel_umount_text_field" class="content" type="textarea" rows="12" label="MOUNTS"></md-filled-text-field>
-						</div>
-
-						<div class="sus-footer">
-							<md-filled-button id="kernel_umount_apply_button" disabled>APPLY</md-filled-button>
-						</div>
-					</div>
-				</div>
-			</section>
 
 			<section class="tab-panel" data-panel="info">
 				<p class="section-label">Suspicious mounts</p>

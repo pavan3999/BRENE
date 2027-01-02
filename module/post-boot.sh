@@ -64,7 +64,6 @@ if [ -e "${PERSISTENT_DIR}/config.sh" ]; then
       config_hide_custom_recovery) config_hide_custom_recovery="$v" ;;
       config_hide_custom_rom_paths) config_hide_custom_rom_paths="$v" ;;
       config_hide_custom_rom_paths_2) config_hide_custom_rom_paths_2="$v" ;;
-      config_hide_framework_res_apk) config_hide_framework_res_apk="$v" ;;
       config_hide_gapps) config_hide_gapps="$v" ;;
       config_hide_oem_unlocking_toggle) config_hide_oem_unlocking_toggle="$v" ;;
       config_hide_vector_injection) config_hide_vector_injection="$v" ;;
@@ -75,7 +74,6 @@ if [ -e "${PERSISTENT_DIR}/config.sh" ]; then
       config_hide_lineage_strings) config_hide_lineage_strings="$v" ;;
       config_hide_sus_mnts_for_non_su_procs) config_hide_sus_mnts_for_non_su_procs="$v" ;;
       config_hide_suspicious_pty) config_hide_suspicious_pty="$v" ;;
-      config_kernel_umount) config_kernel_umount="$v" ;;
       config_paths_hiding__data_local_tmp) config_paths_hiding__data_local_tmp="$v" ;;
       config_paths_hiding__non_standard_sdcard) config_paths_hiding__non_standard_sdcard="$v" ;;
       config_paths_hiding__non_standard_sdcard_android) config_paths_hiding__non_standard_sdcard_android="$v" ;;
@@ -512,21 +510,7 @@ if [[ -e "${PERSISTENT_DIR}/custom_sus_path_loop.txt" ]]; then
 	done < "${PERSISTENT_DIR}/custom_sus_path_loop.txt"
 fi
 
-# Load custom_sus_mount.txt (validated; same rules as custom_sus_map.txt)
-if [[ -e "${PERSISTENT_DIR}/custom_sus_mount.txt" ]]; then
-	while IFS= read -r i || [[ -n "${i}" ]]; do
-		__brene_cleaned=$(__brene_clean_hide_path "${i}"); __brene_clean_rc=$?
-		case "${__brene_clean_rc}" in 0|3) brene_sus_mount "${__brene_cleaned}" || true ;; esac
-	done < "${PERSISTENT_DIR}/custom_sus_mount.txt"
-fi
 
-# Load custom_kernel_umount.txt (validated; same rules as custom_sus_map.txt)
-if [[ -e "${PERSISTENT_DIR}/custom_kernel_umount.txt" ]]; then
-        while IFS= read -r i || [[ -n "${i}" ]]; do
-                __brene_cleaned=$(__brene_clean_hide_path "${i}"); __brene_clean_rc=$?
-                case "${__brene_clean_rc}" in 0|3) brene_kernel_umount "${__brene_cleaned}" || true ;; esac
-        done < "${PERSISTENT_DIR}/custom_kernel_umount.txt"
-fi
 
 # Load custom_sus_path_uid_filter.txt (one package name per line)
 if [[ -e "${PERSISTENT_DIR}/custom_sus_path_uid_filter.txt" ]]; then
@@ -621,12 +605,6 @@ if [[ "${config_umount_suspicious_mounts}" == "1" ]]; then
 	done
 fi
 
-# Hide framework-res.apk
-if [[ "${config_hide_framework_res_apk}" == "1" ]]; then
-	brene_find /system -iname "*framework-res.apk" -print0 | while IFS= read -r -d '' path; do
-		brene_sus_map "${path}" || true
-	done
-fi
 
 # Remove Custom ROM Properties
 if [[ "${config_rom_props}" == "1" ]]; then
@@ -865,40 +843,6 @@ if [[ "${config_hide_vector_injection}" == "1" ]]; then
 
 		brene_sus_map "${i}"
 	done
-fi
-
-# Expose sus paths to root allowed apps
-#
-# Apps that hold root still need to see the sus paths, or their own file access
-# breaks. The allowlist is a KernelSU internal and the custom filter file is
-# optional, so both are checked: a missing one would otherwise leave the filter
-# set to a bare comma, which clears it rather than adding to it.
-if [[ "${config_expose_sus_paths_to_root_allowed_apps}" == "1" && -f /data/adb/ksu/.allowlist ]]; then
-	previous_line=""
-	package_names=""
-	for line in $(strings /data/adb/ksu/.allowlist 2>/dev/null); do
-		if [[ "${line}" == "u:r:ksu:s0" && "${previous_line}" != "u:r:ksu:s0" ]]; then
-			if [[ -z "${package_names}" ]]; then
-				package_names="${previous_line}"
-			else
-				package_names="${package_names},${previous_line}"
-			fi
-		fi
-		previous_line="${line}"
-	done
-
-	if [[ -n "${package_names}" ]]; then
-		_custom_uid_filter=""
-		[[ -f "${PERSISTENT_DIR}/custom_sus_path_uid_filter.txt" ]] && _custom_uid_filter="$(head -n 1 "${PERSISTENT_DIR}/custom_sus_path_uid_filter.txt" 2>/dev/null)"
-		if [[ -n "${_custom_uid_filter}" ]]; then
-			${SUSFS_BIN} set_sus_path_uid_filter "${package_names},${_custom_uid_filter}" || true
-		else
-			${SUSFS_BIN} set_sus_path_uid_filter "${package_names}" || true
-		fi
-		[[ "${config_brene_logs}" == "1" ]] && brene_log "[sus_path_uid_filter]: exposed to root-allowed apps: ${package_names}"
-		unset _custom_uid_filter
-	fi
-	unset previous_line package_names
 fi
 
 update_config_date

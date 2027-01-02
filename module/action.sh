@@ -59,7 +59,6 @@ if [ -e "${PERSISTENT_DIR}/config.sh" ]; then
       config_hide_custom_recovery) config_hide_custom_recovery="$v" ;;
       config_hide_custom_rom_paths) config_hide_custom_rom_paths="$v" ;;
       config_hide_custom_rom_paths_2) config_hide_custom_rom_paths_2="$v" ;;
-      config_hide_framework_res_apk) config_hide_framework_res_apk="$v" ;;
       config_hide_gapps) config_hide_gapps="$v" ;;
       config_hide_injections) config_hide_injections="$v" ;;
       config_hide_ksu_directories) config_hide_ksu_directories="$v" ;;
@@ -67,7 +66,6 @@ if [ -e "${PERSISTENT_DIR}/config.sh" ]; then
       config_hide_lineage_strings) config_hide_lineage_strings="$v" ;;
       config_hide_sus_mnts_for_non_su_procs) config_hide_sus_mnts_for_non_su_procs="$v" ;;
       config_hide_suspicious_pty) config_hide_suspicious_pty="$v" ;;
-      config_kernel_umount) config_kernel_umount="$v" ;;
       config_paths_hiding__data_local_tmp) config_paths_hiding__data_local_tmp="$v" ;;
       config_paths_hiding__non_standard_sdcard) config_paths_hiding__non_standard_sdcard="$v" ;;
       config_paths_hiding__non_standard_sdcard_android) config_paths_hiding__non_standard_sdcard_android="$v" ;;
